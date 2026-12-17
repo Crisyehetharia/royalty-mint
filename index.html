@@ -4,59 +4,74 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RoyaltyMint — Creator Tokens with Unbypassable Royalties</title>
-<meta name="description" content="Launch a Token-2022 creator token on Solana. The transfer fee lives inside the token itself, so creator royalties cannot be bypassed. Demo by alifuru.">
+<meta name="description" content="Launch a Token-2022 creator token on Solana devnet. The transfer fee lives inside the token itself, so creator royalties cannot be bypassed. By alifuru.">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
+<script type="importmap">
+{
+  "imports": {
+    "@solana/web3.js": "https://esm.sh/@solana/web3.js@1.98.0",
+    "@solana/spl-token": "https://esm.sh/@solana/spl-token@0.4.9?deps=@solana/web3.js@1.98.0",
+    "@solana/spl-token-metadata": "https://esm.sh/@solana/spl-token-metadata@0.1.6?deps=@solana/web3.js@1.98.0"
+  }
+}
+</script>
 </head>
 <body>
 <div class="ticker" aria-hidden="true"><div class="ticker-track" id="tickerTrack"></div></div>
 
 <header class="topbar">
   <a class="logo" href="#"><span class="logo-mark">👑</span> Royalty<span class="logo-accent">Mint</span></a>
+  <span class="devnet-tag">DEVNET · LIVE</span>
   <nav class="nav">
-    <a href="#trending">Trending</a>
+    <a href="#tokens">Tokens</a>
     <a href="#create">Create</a>
     <a href="#how">How it works</a>
     <a href="#proof">Live proof</a>
   </nav>
-  <button class="btn btn-wallet" id="connectBtn">Connect Wallet</button>
+  <div class="wallet-box">
+    <span class="wallet-balance" id="walletBalance" hidden></span>
+    <button class="btn btn-wallet" id="connectBtn">Connect Wallet</button>
+  </div>
 </header>
 
 <main>
   <section class="hero">
-    <div class="hero-badge">⚡ Solana Token-2022 · Devnet demo</div>
+    <div class="hero-badge">⚡ Solana Token-2022 · Live on devnet</div>
     <h1>Creator tokens with royalties<br><span class="grad">that can't be bypassed.</span></h1>
-    <p class="hero-sub">Launch your community token in one click. The transfer fee lives <strong>inside the token itself</strong> — every trade, every wallet-to-wallet move, automatically pays you. No marketplace promises. No opt-outs.</p>
+    <p class="hero-sub">Connect your wallet and launch your community token on <strong>Solana devnet</strong> in one transaction. The transfer fee lives <strong>inside the token itself</strong> — every trade, every wallet-to-wallet move, automatically pays you. No marketplace promises. No opt-outs.</p>
     <div class="hero-cta">
       <a class="btn btn-primary" href="#create">🚀 Launch your token</a>
       <a class="btn btn-ghost" href="#how">How royalties work</a>
     </div>
     <div class="hero-stats">
-      <div><strong id="statTokens">—</strong><span>demo tokens listed</span></div>
-      <div><strong>1%</strong><span>example creator fee</span></div>
+      <div><strong id="statTokens">—</strong><span>tokens listed here</span></div>
+      <div><strong>1%</strong><span>genesis example fee</span></div>
       <div><strong>0</strong><span>ways to bypass it</span></div>
     </div>
+    <p class="hint center" style="margin-top:1rem">Devnet only — tokens and SOL here have no real-world value. Need devnet SOL? <a href="https://faucet.solana.com" target="_blank" rel="noopener" style="color:var(--accent);font-weight:800">Get it from the faucet ↗</a></p>
   </section>
 
-  <section id="trending" class="section">
+  <section id="tokens" class="section">
     <div class="section-head">
-      <h2>🔥 Trending creator tokens</h2>
-      <span class="demo-tag">Demo data — not real listings</span>
+      <h2>🔥 Creator tokens on devnet</h2>
+      <span class="live-tag">On-chain data · no indexer yet</span>
     </div>
+    <p class="hint" style="margin-bottom:1rem">Honest listing: the genesis example below plus tokens created from <em>this browser</em> (saved locally). A global indexer/backend is coming — supply and fee are read live from devnet RPC.</p>
     <div class="search-row">
       <input type="search" id="searchInput" placeholder="Search name or symbol…" aria-label="Search tokens">
       <select id="sortSelect" aria-label="Sort tokens">
-        <option value="volume">Top volume</option>
+        <option value="newest">Newest first</option>
         <option value="fee">Highest creator fee</option>
-        <option value="holders">Most holders</option>
+        <option value="supply">Largest supply</option>
       </select>
     </div>
     <div class="grid" id="tokenGrid"></div>
-    <p class="empty" id="emptyState" hidden>No demo tokens match your search.</p>
+    <p class="empty" id="emptyState" hidden>No tokens match your search. Create the first one below 👇</p>
   </section>
 
   <section id="create" class="section">
-    <div class="section-head"><h2>🛠️ Create your creator token</h2><span class="demo-tag">Demo form — no transaction is sent</span></div>
+    <div class="section-head"><h2>🛠️ Create your creator token</h2><span class="live-tag">Real devnet transaction</span></div>
     <div class="create-wrap">
       <form class="card form" id="createForm">
         <label>Token name
@@ -70,16 +85,21 @@
         </label>
         <label>Token image
           <input type="file" id="fImage" accept="image/*">
+          <span class="hint">Preview + listing image are saved in this browser. On-chain metadata stores name, symbol, description and the URI below — image upload to IPFS/Arweave is coming with the backend.</span>
+        </label>
+        <label>Metadata / image URI (optional)
+          <input type="url" id="fUri" maxlength="200" placeholder="https://… (stored on-chain)">
         </label>
         <label class="fee-label">Creator royalty fee: <strong id="feeValue">1.0%</strong>
           <input type="range" id="fFee" min="0" max="5" step="0.1" value="1">
-          <span class="hint">Charged on every transfer, enforced by the Token-2022 program itself. Platform share: 0.1% (demo).</span>
+          <span class="hint">Charged on every transfer, enforced by the Token-2022 program itself. You are the fee authority — 100% of it is yours.</span>
         </label>
         <label>Total supply
           <input type="number" id="fSupply" min="1" value="1000000">
         </label>
-        <button class="btn btn-primary btn-block" type="submit">Preview launch</button>
-        <p class="hint center">Demo only — this does not create a token or move funds.</p>
+        <button class="btn btn-primary btn-block" type="submit" id="createBtn">Create token on devnet</button>
+        <p class="hint center" id="createStatus">Your wallet signs one transaction: mint + metadata + full supply to your wallet. Costs a small amount of devnet SOL for rent + fees.</p>
+        <div id="createResult" hidden></div>
       </form>
 
       <div class="card preview">
@@ -95,8 +115,8 @@
         <ul class="preview-list">
           <li><span>Creator fee</span><strong id="pFee">1.0% per transfer</strong></li>
           <li><span>Supply</span><strong id="pSupply">1,000,000</strong></li>
-          <li><span>Standard</span><strong>Token-2022 TransferFee</strong></li>
-          <li><span>Network</span><strong>Solana devnet (demo)</strong></li>
+          <li><span>Standard</span><strong>Token-2022 TransferFee + Metadata</strong></li>
+          <li><span>Network</span><strong>Solana DEVNET</strong></li>
         </ul>
         <div class="fee-sim">
           <h4>Fee simulator</h4>
@@ -130,9 +150,9 @@
   <section id="proof" class="section">
     <div class="section-head"><h2>🧪 Live devnet proof</h2></div>
     <div class="card proof">
-      <p>Our foundation example is already live on Solana devnet: a Token-2022 mint with a 1% transfer fee (cap 1 token). We minted 1,000, transferred 100 → receiver got 99, then harvested the 1-token fee back. Four finalized transactions, tests 5/5 green.</p>
+      <p>Our genesis example is live on Solana devnet: a Token-2022 mint with a 1% transfer fee (cap 1 token). We minted 1,000, transferred 100 → receiver got 99, then harvested the 1-token fee back. Four finalized transactions, tests 5/5 green.</p>
       <div class="mint-box">
-        <span>Example mint (devnet)</span>
+        <span>Genesis mint (devnet)</span>
         <code id="mintAddress">BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59</code>
         <button class="btn btn-small" id="copyMint">Copy</button>
       </div>
@@ -145,7 +165,7 @@
 </main>
 
 <footer>
-  <p><strong>RoyaltyMint</strong> by alifuru · Demo concept for Colosseum Eternal — not a live trading product. Demo data only; nothing here is financial advice.</p>
+  <p><strong>RoyaltyMint</strong> by alifuru · Live on Solana <strong>devnet</strong> — devnet tokens have no real-world value. Nothing here is financial advice.</p>
 </footer>
 
 <div class="modal-backdrop" id="modalBackdrop" hidden>
@@ -157,7 +177,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="js/data.js"></script>
-<script src="js/app.js"></script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

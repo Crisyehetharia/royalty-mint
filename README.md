@@ -1,55 +1,45 @@
-# RoyaltyMint — Creator Token Launchpad (demo)
+# RoyaltyMint — Creator Token Launchpad (live on devnet)
 
-**by alifuru** · Concept demo for Colosseum Eternal.
+**by alifuru** · https://royalty-mint.vercel.app
 
-Launchpad for Solana **Token-2022** creator tokens whose transfer fee
-(royalty) is enforced by the token itself — it cannot be bypassed by any
-marketplace or wallet-to-wallet transfer.
+Launchpad token kreator di atas **Solana Token-2022**: fee royalti nempel di
+tokennya sendiri (ekstensi `TransferFee`), ditegakkan program token resmi
+Solana — tidak bisa dibypass marketplace mana pun.
 
-## Status
+## Status: LIVE di devnet
 
-- ✅ Static demo UI (this folder): hero, trending grid (demo data), create
-  form with image-upload preview + fee slider + live preview, token detail
-  modal with fee simulator, devnet proof section.
-- ✅ Foundation proven on devnet: TransferFee mint
-  `BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59`
-  (mint 1,000 → transfer 100 → 99 arrived → harvest 1).
-  Code: https://github.com/Crisyehetharia/token2022-example
-- ⏳ Backend (to clean up / build on Vercel): wallet adapter, real mint
-  creation with TransferFee + metadata, image upload to IPFS/Arweave,
-  token registry API, fee harvest dashboard.
+- ✅ **Connect Wallet nyata** — Phantom / Solflare, alamat + saldo SOL devnet,
+  disconnect, silent reconnect bila wallet sudah percaya situs ini.
+- ✅ **Create token nyata di devnet** — satu transaksi ditandatangani wallet
+  pengguna: mint Token-2022 (`TransferFeeConfig` + `MetadataPointer` +
+  TokenMetadata on-chain: nama, simbol, URI, deskripsi), ATA, dan seluruh
+  supply awal ke wallet pembuat. Mint authority = wallet pembuat.
+- ✅ **Listing jujur** — mint genesis
+  `BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59` + token yang dibuat dari
+  browser ini (localStorage); supply & fee dibaca live dari RPC devnet.
+  Belum ada indexer/backend global.
+- ⏳ Berikutnya: upload gambar IPFS/Arweave, indexer listing global,
+  liquidity pool DEX, harvest fee dari UI.
 
-## Structure (backend-friendly)
+Devnet saja — token & SOL di sini tidak bernilai nyata. Butuh SOL devnet:
+https://faucet.solana.com
+
+## Struktur
 
 ```
-creator-launchpad/
-├── index.html        # page markup
-├── css/style.css     # all styling
-├── js/data.js        # DEMO token listings — replace with API fetch
-├── js/app.js         # UI logic; backend hooks marked TODO(backend)
-└── vercel.json       # static deploy config
+index.html      # halaman + importmap CDN (versi terpin)
+css/style.css   # tema gelap neon
+js/app.js       # wallet, listing on-chain, create mint (ES module)
+js/data.js      # catatan listing (tanpa data demo)
+vercel.json     # konfigurasi deploy statis
 ```
 
-## Deploy to Vercel
+Library via CDN ESM terpin: `@solana/web3.js@1.98.0`,
+`@solana/spl-token@0.4.9`, `@solana/spl-token-metadata@0.1.6` (esm.sh).
+Tanpa backend, tanpa kunci rahasia — semua transaksi ditandatangani
+wallet pengguna.
 
-Static site — no build step.
+## Deploy
 
-1. Push this folder to a GitHub repo.
-2. Vercel → Add New Project → import the repo.
-3. Framework preset: **Other**. Build command: none. Output: root.
-4. Deploy.
-
-Or from CLI: `npx vercel` inside this folder.
-
-## Business model (concept)
-
-- Token creation fee (one-time, in SOL).
-- Small platform share of the creator transfer fee (e.g. 0.1%),
-  configured at mint creation.
-- Premium creator pages / analytics.
-
-## Notes
-
-- All listed tokens are fictional demo data. No real trading, no real
-  wallet connection, no transactions are sent from this demo.
-- Original branding/theme; not affiliated with pump.fun or FOMO.
+Repo `Crisyehetharia/royalty-mint` terhubung ke Vercel (tim alifuru);
+push ke `main` = auto-deploy. Preset Other, tanpa build command.

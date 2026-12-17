@@ -13,6 +13,9 @@ import {
   createAssociatedTokenAccountInstruction,
   getAssociatedTokenAddressSync, createMintToInstruction,
   getMint, getTransferFeeConfig, getTokenMetadata,
+  unpackAccount, getTransferFeeAmount,
+  createHarvestWithheldTokensToMintInstruction,
+  createWithdrawWithheldTokensFromMintInstruction,
 } from "@solana/spl-token";
 import {
   createInitializeInstruction as createInitializeMetadataInstruction,
@@ -92,6 +95,7 @@ function setWalletUI() {
     ? `👛 ${short(wallet.publicKey.toBase58())} · Disconnect`
     : "Connect Wallet";
   refreshBalance();
+  refreshDashboard?.();
 }
 
 async function connectWallet() {
@@ -174,7 +178,11 @@ async function enrichOnChain(t, conn = connection) {
     t.supply = Number(info.supply) / 10 ** info.decimals;
     t.decimals = info.decimals;
     const feeCfg = getTransferFeeConfig(info);
-    if (feeCfg) t.fee = feeCfg.newerTransferFee.transferFeeBasisPoints / 100;
+    if (feeCfg) {
+      t.fee = feeCfg.newerTransferFee.transferFeeBasisPoints / 100;
+      t.withdrawAuthority = feeCfg.withdrawWithheldAuthority?.toBase58() || null;
+      t.mintWithheld = Number(feeCfg.withheldAmount) / 10 ** info.decimals;
+    }
     if (!t.name || t.genesis) {
       const meta = await getTokenMetadata(conn, mintPk, "confirmed", TOKEN_2022_PROGRAM_ID).catch(() => null);
       if (meta?.name) { t.name = meta.name; t.symbol = meta.symbol || t.symbol; }
@@ -183,14 +191,21 @@ async function enrichOnChain(t, conn = connection) {
       const pool = await fetchPool(t.mint, conn).catch(() => null);
       t.price = pool ? pool.price : null;
       t.pool = pool;
+      if (pool) {
+        const trades = await fetchTrades(t.mint, conn).catch(() => []);
+        t.trades = trades;
+        t.volume = trades.reduce((sum, x) => sum + x.sol, 0);
+      } else { t.trades = []; t.volume = 0; }
     }
+    const largest = await conn.getTokenLargestAccounts(mintPk).catch(() => null);
+    t.holders = largest ? largest.value.filter((a) => a.uiAmount > 0).length : null;
   } catch { /* RPC hiccup — card shows what we have */ }
   return t;
 }
 function enrichAndRender() {
   const conn = connection, key = networkKey, list = tokens;
   Promise.all(list.map((t) => enrichOnChain(t, conn))).then(() => {
-    if (key === networkKey) renderGrid();
+    if (key === networkKey) { renderGrid(); refreshDashboard?.(); }
   });
 }
 
@@ -211,22 +226,31 @@ function cardHTML(t) {
       <span>Creator fee</span><strong><span class="fee-pill">${t.fee == null ? "…" : t.fee.toFixed(1) + "%"}</span></strong>
       <span>Supply (on-chain)</span><strong>${t.supply == null ? "…" : fmt(Math.round(t.supply))}</strong>
       <span>Mint</span><strong>${short(t.mint)}</strong>
-      <span>Pool price</span><strong>${t.price == null ? (net().isMainnet ? "mainnet soon" : "no pool yet") : t.price.toExponential(3) + " SOL"}</strong>
+      <span>Pool price</span><strong>${t.price == null ? (net().isMainnet ? "mainnet soon" : "no pool yet") : fmtPrice(t.price) + " SOL"}</strong>
+      <span>Market cap</span><strong>${t.price != null && t.supply ? (t.price * t.supply).toFixed(4) + " SOL" : "—"}</strong>
+      <span>Trade volume</span><strong>${t.volume == null ? "…" : t.volume.toFixed(4) + " SOL"}</strong>
     </div>
+    <canvas class="spark" data-spark="${esc(t.mint)}" width="440" height="44" aria-hidden="true"></canvas>
   </article>`;
 }
 
 function renderGrid() {
   const q = $("searchInput").value.trim().toLowerCase();
   const sort = $("sortSelect").value;
-  let list = tokens.filter((t) => !q || t.name.toLowerCase().includes(q) || t.symbol.toLowerCase().includes(q));
-  if (sort === "fee") list = [...list].sort((a, b) => (b.fee ?? -1) - (a.fee ?? -1));
+  let list = tokens.filter((t) => !q || t.name.toLowerCase().includes(q) || t.symbol.toLowerCase().includes(q) || t.mint.toLowerCase().includes(q));
+  if (sort === "royalty" || sort === "fee") list = [...list].sort((a, b) => (b.fee ?? -1) - (a.fee ?? -1));
+  else if (sort === "volume") list = [...list].sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1));
+  else if (sort === "trending") list = [...list].sort((a, b) => ((b.volume ?? 0) - (a.volume ?? 0)) || ((b.createdAt || 0) - (a.createdAt || 0)));
   else if (sort === "supply") list = [...list].sort((a, b) => (b.supply ?? -1) - (a.supply ?? -1));
   else list = [...list].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   $("tokenGrid").innerHTML = list.map(cardHTML).join("");
   $("noTokensState").hidden = tokens.length > 0;
   $("emptyState").hidden = !(tokens.length > 0 && list.length === 0);
   $("statTokens").textContent = tokens.length;
+  if ($("statPools")) $("statPools").textContent = net().isMainnet ? "0" : tokens.filter((t) => t.pool).length;
+  if ($("statVolume")) $("statVolume").textContent = tokens.reduce((sum, t) => sum + (t.volume || 0), 0).toFixed(3);
+  drawSparklines();
+  renderMyTokens();
   const tick = tokens.length
     ? tokens.map((t) =>
         `<span>$${esc(t.symbol)} <b>${t.fee == null ? "" : t.fee.toFixed(1) + "% creator fee"}</b> · ${net().label.toLowerCase()}</span>`).join("")
@@ -396,7 +420,7 @@ function applyNetworkUI() {
   $("heroHint").innerHTML = n.isMainnet
     ? `You are on <strong>Mainnet</strong> — real SOL, permanent tokens. Set your wallet (Phantom/Solflare) to Mainnet too. No real SOL yet? Switch to <strong>Devnet</strong> above and try everything free first.`
     : `No real SOL? Try everything free on <strong>Devnet</strong> first — devnet tokens have no real-world value. Need devnet SOL? <a href="https://faucet.solana.com" target="_blank" rel="noopener" style="color:var(--accent);font-weight:800">Get it from the faucet ↗</a> Ready for real? Switch to <strong>Mainnet</strong> above.`;
-  $("tokensTitle").textContent = `🔥 Creator tokens on ${lower}`;
+  $("tokensTitle").textContent = `🔎 Token Explorer — ${lower}`;
   $("tokensHint").innerHTML = n.isMainnet
     ? `Honest listing: mainnet tokens created from <em>this browser</em> (saved locally, per network). A global indexer/backend is coming — supply and fee are read live from mainnet RPC.`
     : `Honest listing: the genesis example below plus tokens created from <em>this browser</em> on devnet (saved locally, per network). A global indexer/backend is coming — supply and fee are read live from devnet RPC.`;
@@ -421,6 +445,7 @@ function switchNetwork(key) {
   renderGrid();
   enrichAndRender();
   refreshBalance();
+  refreshDashboard?.();
   toast(net().isMainnet
     ? "Mainnet selected — real SOL. Set your wallet network to Mainnet too. ⚠️"
     : "Devnet selected — free trial, no real SOL. Set your wallet network to Devnet too.", 6000);
@@ -440,6 +465,9 @@ function updatePreview() {
   $("pSupply").textContent = fmt(Math.max(0, Number($("fSupply").value) || 0));
   const amt = Math.max(0, Number($("simAmount").value) || 0);
   const cut = (amt * fee) / 100;
+  const econ = $("econSummary");
+  if (econ) econ.textContent = `${fmt(Math.max(0, Number($("fSupply").value) || 0))} tokens, 6 decimals, full supply to your wallet in the same transaction.`;
+  updateReview?.();
   $("simResult").innerHTML =
     `Receiver gets <strong>${fmt(Math.round(amt - cut))}</strong> · You earn <strong>${fmt(Math.round(cut))}</strong> automatically.`;
 }
@@ -1092,3 +1120,305 @@ window.RoyaltyMintAgent = {
     return { quote: { tokensIn: amount, solOutApprox: quoteSell(pool, amount), price: pool.price }, ...(await prepareTx(payer, ixs)) };
   },
 };
+
+/* ---------- redesign: dashboard, wizard, revenue (real data only) ---------- */
+function drawSparklines() {
+  document.querySelectorAll("canvas[data-spark]").forEach((canvas) => {
+    const t = tokens.find((x) => x.mint === canvas.dataset.spark);
+    const ctx = canvas.getContext("2d");
+    const W = canvas.clientWidth || 440, H = 44, dpr = window.devicePixelRatio || 1;
+    canvas.width = W * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, W, H);
+    const prices = (t?.trades || []).map((x) => x.price).filter((v) => v > 0);
+    ctx.font = "10px system-ui, sans-serif";
+    if (prices.length < 2) {
+      ctx.fillStyle = "#a49fd0"; ctx.textAlign = "left";
+      ctx.fillText(t?.pool ? "Pool live — sparkline after 2+ real trades" : "No pool yet — no price invented", 2, H / 2 + 3);
+      return;
+    }
+    const min = Math.min(...prices), max = Math.max(...prices), span = max - min || max;
+    const up = prices[prices.length - 1] >= prices[0];
+    ctx.strokeStyle = up ? "#22ff9a" : "#fb7185"; ctx.lineWidth = 2; ctx.beginPath();
+    prices.forEach((v, i) => {
+      const x = 4 + (W - 8) * i / (prices.length - 1);
+      const y = 6 + (1 - (v - min) / span) * (H - 14);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.stroke();
+  });
+}
+function myTokens() {
+  const local = loadLocalTokens();
+  if (!wallet) return local;
+  const me = wallet.publicKey.toBase58();
+  const mine = local.filter((t) => !t.creator || t.creator === me);
+  return mine.length ? mine : local;
+}
+function renderMyTokens() {
+  const grid = $("myTokenGrid"); if (!grid) return;
+  const mine = myTokens().map((lt) => tokens.find((t) => t.mint === lt.mint) || lt);
+  grid.innerHTML = mine.map(cardHTML).join("");
+  $("myTokensEmpty").hidden = mine.length > 0;
+  grid.querySelectorAll(".token-card").forEach((card) => {
+    card.addEventListener("click", () => openModal(tokens.find((t) => t.mint === card.dataset.mint) || mine.find((t) => t.mint === card.dataset.mint)));
+  });
+  drawSparklines();
+}
+function drawBars(canvasId, trades) {
+  const canvas = $(canvasId); if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.clientWidth || 440, H = 180, dpr = window.devicePixelRatio || 1;
+  canvas.width = W * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H); ctx.font = "11px system-ui, sans-serif";
+  const byDay = new Map();
+  for (const x of trades) {
+    const day = new Date(x.time * 1000).toISOString().slice(0, 10);
+    byDay.set(day, (byDay.get(day) || 0) + x.sol);
+  }
+  const days = [...byDay.entries()].sort();
+  if (!days.length) {
+    ctx.fillStyle = "#a49fd0"; ctx.textAlign = "center";
+    ctx.fillText("No real pool trades yet — chart stays empty.", W / 2, H / 2 - 8);
+    ctx.fillText("Bars appear after actual on-chain trades.", W / 2, H / 2 + 12);
+    return;
+  }
+  const max = Math.max(...days.map((d) => d[1])) || 1;
+  const slot = (W - 16) / days.length, bw = Math.max(8, Math.min(44, slot * 0.62));
+  days.forEach(([day, vol], i) => {
+    const h = Math.max(3, (vol / max) * (H - 52));
+    const x = 8 + slot * i + slot / 2 - bw / 2, y = H - 30 - h;
+    const grad = ctx.createLinearGradient(0, y, 0, H - 30);
+    grad.addColorStop(0, "#e879f9"); grad.addColorStop(1, "#6d28d9");
+    ctx.fillStyle = grad; ctx.fillRect(x, y, bw, h);
+    ctx.fillStyle = "#a49fd0"; ctx.textAlign = "center";
+    ctx.fillText(vol.toFixed(3), x + bw / 2, y - 5);
+    ctx.fillText(day.slice(5), x + bw / 2, H - 12);
+  });
+}
+const CLAIMS_KEY = "royalty-mint:claims:v1";
+function loadClaims() { try { return JSON.parse(localStorage.getItem(CLAIMS_KEY)) || []; } catch { return []; } }
+function saveClaim(c) { const l = loadClaims(); l.unshift(c); try { localStorage.setItem(CLAIMS_KEY, JSON.stringify(l)); } catch { /* full */ } }
+
+let royaltyScan = []; // [{token, withheld, sources:[pubkey], mintWithheld, mine}]
+async function scanRoyalties() {
+  royaltyScan = [];
+  if (!wallet) return royaltyScan;
+  const me = wallet.publicKey.toBase58(), conn = connection, key = networkKey;
+  for (const t of tokens) {
+    if (t.genesis && t.creator !== me) continue;
+    await enrichOnChain(t, conn).catch(() => {});
+    const mine = t.withdrawAuthority === me || t.creator === me;
+    if (!mine) continue;
+    let withheld = 0; const sources = [];
+    try {
+      // Public RPC blocks getProgramAccounts for the Token Program, so scan
+      // the largest holder accounts + pool vault + creator ATA (real accounts,
+      // honestly bounded — smaller holders may hold additional withheld fees).
+      const mintPk = new PublicKey(t.mint);
+      const candidates = new Map();
+      const largest = await conn.getTokenLargestAccounts(mintPk).catch(() => null);
+      for (const a of largest?.value || []) candidates.set(a.address.toBase58(), a.address);
+      if (!net().isMainnet) {
+        const { vault } = poolPdasSafe(t.mint);
+        candidates.set(vault.toBase58(), vault);
+      }
+      const myAta = getAssociatedTokenAddressSync(mintPk, wallet.publicKey, false, TOKEN_2022_PROGRAM_ID);
+      candidates.set(myAta.toBase58(), myAta);
+      const keys = [...candidates.values()];
+      const infos = await conn.getMultipleAccountsInfo(keys);
+      infos.forEach((account, i) => {
+        if (!account) return;
+        try {
+          const acc = unpackAccount(keys[i], account, TOKEN_2022_PROGRAM_ID);
+          const amt = getTransferFeeAmount(acc);
+          const w = amt ? Number(amt.withheldAmount) / 10 ** (t.decimals ?? DECIMALS) : 0;
+          if (w > 0) { withheld += w; sources.push(keys[i]); }
+        } catch { /* no fee extension on this account */ }
+      });
+    } catch { /* RPC limit — mint withheld still shown */ }
+    if (key !== networkKey) return royaltyScan;
+    royaltyScan.push({ token: t, withheld, sources, mintWithheld: t.mintWithheld || 0 });
+  }
+  return royaltyScan;
+}
+function royaltySummary() {
+  if (!royaltyScan.length) return null;
+  return royaltyScan.map((r) =>
+    `${fmt(Math.round((r.withheld + r.mintWithheld) * 1000) / 1000)} $${r.token.symbol}`).join(" · ");
+}
+async function claimRoyalties(entry, btn) {
+  const t = entry.token;
+  if (!wallet) { toast("Connect the creator wallet first."); return; }
+  btn.disabled = true; btn.textContent = "Claiming…";
+  try {
+    const me = wallet.publicKey, mintPk = new PublicKey(t.mint);
+    const ata = getAssociatedTokenAddressSync(mintPk, me, false, TOKEN_2022_PROGRAM_ID);
+    // 1) Harvest withheld fees from holder accounts into the mint (batches).
+    for (let i = 0; i < entry.sources.length; i += 15) {
+      const batch = entry.sources.slice(i, i + 15);
+      const tx = new Transaction().add(
+        createHarvestWithheldTokensToMintInstruction(mintPk, batch, TOKEN_2022_PROGRAM_ID));
+      await signAndSend(tx, null);
+    }
+    // 2) Withdraw from mint to creator wallet (signed by withdraw authority).
+    const tx = new Transaction();
+    if (!(await connection.getAccountInfo(ata)))
+      tx.add(createAssociatedTokenAccountInstruction(me, ata, me, mintPk, TOKEN_2022_PROGRAM_ID));
+    tx.add(createWithdrawWithheldTokensFromMintInstruction(mintPk, ata, me, [], TOKEN_2022_PROGRAM_ID));
+    const sig = await signAndSend(tx, null);
+    const amount = entry.withheld + entry.mintWithheld;
+    saveClaim({ mint: t.mint, symbol: t.symbol, amount, sig, network: networkKey, time: Date.now() });
+    toast(`Claimed ${fmt(Math.round(amount * 1000) / 1000)} $${t.symbol} 👑`);
+    await refreshDashboard(true);
+  } catch (e) {
+    const msg = String(e?.message || e);
+    toast(/reject|denied|cancel/i.test(msg) ? "Claim signature rejected — nothing moved." : "Claim failed: " + msg, 7000);
+    btn.disabled = false; btn.textContent = `Claim $${t.symbol} fees`;
+  }
+}
+function renderRevenue() {
+  const list = $("revList"); if (!list) return;
+  const summary = royaltySummary();
+  $("revAccumulated").textContent = wallet ? (summary || "0") : "—";
+  $("revAvailable").textContent = wallet ? (summary || "0") : "—";
+  const claims = loadClaims().filter((c) => c.network === networkKey);
+  $("revWithdrawn").textContent = claims.length
+    ? claims.map((c) => `${fmt(Math.round(c.amount * 1000) / 1000)} $${c.symbol}`).join(" · ") : "0";
+  $("revStatus").textContent = wallet ? `wallet ${short(wallet.publicKey.toBase58())} · ${net().label}` : "connect creator wallet";
+  if (!wallet) {
+    list.innerHTML = `<p class="hint">Connect the wallet that created your token. We scan holder accounts for withheld fees on-chain — no invented balances.</p>`;
+  } else if (!royaltyScan.length) {
+    list.innerHTML = `<p class="hint">No tokens on ${net().label} where this wallet is the withdraw authority. Create a token with this wallet, or switch network/wallet.</p>`;
+  } else {
+    list.innerHTML = royaltyScan.map((r, i) => {
+      const total = r.withheld + r.mintWithheld;
+      return `<div class="rev-row">
+        <div class="rev-row-head"><strong>$${esc(r.token.symbol)} — ${esc(r.token.name)}</strong><strong>${fmt(Math.round(total * 1000) / 1000)} claimable</strong></div>
+        <span class="hint">Withheld in ${r.sources.length} scanned holder account(s) (largest holders + vault): ${fmt(Math.round(r.withheld * 1000) / 1000)} · already in mint: ${fmt(Math.round(r.mintWithheld * 1000) / 1000)} · fee ${r.token.fee == null ? "…" : r.token.fee.toFixed(1) + "%"}</span>
+        <button class="btn btn-primary btn-block" data-claim="${i}" ${total > 0 ? "" : "disabled"}>${total > 0 ? `Claim $${esc(r.token.symbol)} fees` : "Nothing to claim yet"}</button>
+      </div>`;
+    }).join("");
+    list.querySelectorAll("[data-claim]").forEach((b) =>
+      b.addEventListener("click", () => claimRoyalties(royaltyScan[Number(b.dataset.claim)], b)));
+  }
+  const trades = tokens.flatMap((t) => (t.trades || []).map((x) => ({ ...x, symbol: t.symbol })))
+    .sort((a, b) => b.time - a.time).slice(0, 12);
+  const act = [];
+  for (const c of claims.slice(0, 6))
+    act.push(`👑 Claimed ${fmt(Math.round(c.amount * 1000) / 1000)} $${c.symbol} — ${new Date(c.time).toLocaleString()} <a target="_blank" rel="noopener" href="${explorerTx(c.sig)}">tx ↗</a>`);
+  for (const x of trades)
+    act.push(`${x.side === "buy" ? "🟢" : "🔴"} ${x.side.toUpperCase()} $${esc(x.symbol)} ${x.sol.toFixed(4)} SOL @ ${fmtPrice(x.price)} — ${new Date(x.time * 1000).toLocaleString()} <a target="_blank" rel="noopener" href="${explorerTx(x.signature)}">tx ↗</a>`);
+  $("revActivity").innerHTML = act.length ? act.join("<br>") : "No claims or pool trades yet. Real activity will appear here.";
+  drawBars("revChart", tokens.flatMap((t) => t.trades || []));
+}
+let dashSeq = 0;
+async function refreshDashboard(rescan = false) {
+  const seq = ++dashSeq, key = networkKey;
+  renderMyTokens();
+  const mine = myTokens();
+  $("dMyTokens").textContent = mine.length;
+  $("dMyTokensSub").textContent = wallet ? `wallet ${short(wallet.publicKey.toBase58())} · ${net().label}` : "created from this browser";
+  $("dashWelcome").textContent = wallet ? `Welcome back, Creator 👋` : "Welcome, Creator 👋";
+  $("dashSub").textContent = wallet
+    ? `Wallet ${short(wallet.publicKey.toBase58())} on ${net().label}. Numbers below are read live from RPC.`
+    : "Connect your wallet to load your real on-chain numbers. Nothing here is invented — empty means empty.";
+  $("setNetwork").textContent = `Solana ${net().label.toUpperCase()}`;
+  $("setWallet").textContent = wallet ? wallet.publicKey.toBase58() : "Not connected";
+  const volume = tokens.reduce((s, t) => s + (t.volume || 0), 0);
+  $("dVolume").textContent = volume.toFixed(4) + " SOL";
+  const holders = tokens.reduce((s, t) => s + (t.holders || 0), 0);
+  $("dHolders").textContent = tokens.some((t) => t.holders != null) ? holders : "—";
+  drawBars("dashChart", tokens.flatMap((t) => t.trades || []));
+  $("dashChartStatus").textContent = volume > 0 ? `${volume.toFixed(4)} SOL real volume` : "no pool trades yet";
+  const claims = loadClaims().filter((c) => c.network === key);
+  $("dClaimedNote").textContent = claims.length
+    ? `Withdrawn so far (this browser): ${claims.map((c) => `${fmt(Math.round(c.amount * 1000) / 1000)} $${c.symbol}`).join(" · ")}` : "";
+  if (wallet && (rescan || true)) {
+    $("dClaimable").textContent = "scanning…";
+    await scanRoyalties().catch(() => {});
+    if (seq !== dashSeq || key !== networkKey) return;
+  }
+  const summary = royaltySummary();
+  $("dClaimable").textContent = wallet ? (summary || "0") : "—";
+  $("dClaimBig").textContent = wallet ? (summary || "0") : "—";
+  $("dClaimNote").textContent = wallet
+    ? (summary ? "Withheld transfer fees ready to harvest + withdraw to your wallet." : "No withheld fees found for this wallet on this network yet.")
+    : "Connect the creator wallet to scan withheld transfer fees.";
+  $("dashRoyalties").innerHTML = wallet
+    ? (royaltyScan.length ? royaltyScan.map((r) =>
+        `$${esc(r.token.symbol)}: ${fmt(Math.round((r.withheld + r.mintWithheld) * 1000) / 1000)} claimable (${r.sources.length} holder account(s) + mint)`).join("<br>")
+      : "No claimable royalties for this wallet on this network.")
+    : "Connect your wallet first.";
+  $("dashAnalytics").textContent = tokens.length
+    ? tokens.map((t) => `$${t.symbol} · fee ${t.fee == null ? "…" : t.fee.toFixed(1) + "%"} · supply ${t.supply == null ? "…" : fmt(Math.round(t.supply))} · price ${t.price == null ? "no pool" : fmtPrice(t.price) + " SOL"} · volume ${(t.volume || 0).toFixed(4)} SOL · holders(top) ${t.holders ?? "…"}`).join("\n")
+    : "No tokens listed on this network yet.";
+  if (wallet) {
+    try {
+      const sigs = await connection.getSignaturesForAddress(wallet.publicKey, { limit: 10 });
+      if (seq !== dashSeq || key !== networkKey) return;
+      $("dashTx").innerHTML = sigs.length ? sigs.map((s) =>
+        `${s.err ? "🔴" : "🟢"} ${s.blockTime ? new Date(s.blockTime * 1000).toLocaleString() : ""} <a target="_blank" rel="noopener" href="${explorerTx(s.signature)}">${short(s.signature)} ↗</a>${s.err ? " failed" : ""}`).join("<br>")
+        : "No transactions for this wallet on this network yet.";
+    } catch { $("dashTx").textContent = "RPC could not load transactions."; }
+  } else {
+    $("dashTx").textContent = "Connect your wallet to see its real transaction history.";
+  }
+  renderRevenue();
+}
+$("revRefresh")?.addEventListener("click", () => refreshDashboard(true));
+document.querySelectorAll(".dash-nav[data-dash]").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".dash-nav[data-dash]").forEach((x) => x.classList.toggle("is-active", x === b));
+  document.querySelectorAll(".dash-panel").forEach((p) => (p.hidden = p.id !== "dash-" + b.dataset.dash));
+  refreshDashboard();
+}));
+document.querySelectorAll(".exp-tab").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".exp-tab").forEach((x) => x.classList.toggle("is-active", x === b));
+  $("sortSelect").value = b.dataset.sort;
+  renderGrid();
+}));
+$("sortSelect")?.addEventListener("change", () => {
+  document.querySelectorAll(".exp-tab").forEach((x) => x.classList.toggle("is-active", x.dataset.sort === $("sortSelect").value));
+});
+
+/* wizard */
+let wizStep = 1;
+const WIZ_LABELS = ["Token Information", "Token Economics", "Royalty Configuration", "Review & Preview", "Deploy Token"];
+function updateReview() {
+  const el = $("reviewList"); if (!el) return;
+  const fee = Number($("fFee").value);
+  el.innerHTML = `
+    <li><span>Name</span><strong>${esc($("fName").value.trim() || "—")}</strong></li>
+    <li><span>Symbol</span><strong>$${esc(($("fSymbol").value.trim() || "—").toUpperCase())}</strong></li>
+    <li><span>Supply</span><strong>${fmt(Math.max(0, Number($("fSupply").value) || 0))} · 6 decimals</strong></li>
+    <li><span>Creator royalty</span><strong>${fee.toFixed(1)}% per transfer</strong></li>
+    <li><span>Fee + withdraw authority</span><strong>Your wallet</strong></li>
+    <li><span>Network</span><strong>Solana ${net().label.toUpperCase()}${net().isMainnet ? " — real SOL, permanent" : " — free trial"}</strong></li>
+    <li><span>Estimated network cost</span><strong>≈0.02–0.05 SOL rent + fees</strong></li>
+    <li><span>Platform fee</span><strong>None today</strong></li>`;
+}
+function setWizardStep(step) {
+  wizStep = Math.min(5, Math.max(1, step));
+  document.querySelectorAll(".wizard-pane").forEach((p) => (p.hidden = Number(p.dataset.pane) !== wizStep));
+  document.querySelectorAll("#wizardSteps li").forEach((li) => {
+    const n = Number(li.dataset.step);
+    li.classList.toggle("is-active", n === wizStep);
+    li.classList.toggle("is-done", n < wizStep);
+  });
+  $("wizBack").hidden = wizStep === 1;
+  $("wizNext").hidden = wizStep === 5;
+  $("wizHint").textContent = `Step ${wizStep} of 5 — ${WIZ_LABELS[wizStep - 1]}`;
+  if (wizStep === 4) updateReview();
+}
+$("wizNext")?.addEventListener("click", () => {
+  if (wizStep === 1 && (!$("fName").value.trim() || !$("fSymbol").value.trim())) {
+    toast("Fill token name and symbol first."); return;
+  }
+  if (wizStep === 2 && !(Number($("fSupply").value) >= 1)) {
+    toast("Supply must be at least 1."); return;
+  }
+  setWizardStep(wizStep + 1);
+});
+$("wizBack")?.addEventListener("click", () => setWizardStep(wizStep - 1));
+setWizardStep(1);
+updateReview();
+refreshDashboard();

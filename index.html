@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RoyaltyMint — Creator Tokens with Unbypassable Royalties</title>
-<meta name="description" content="Launch a Token-2022 creator token on Solana — try free on devnet, go live on mainnet. The transfer fee lives inside the token itself, so creator royalties cannot be bypassed. By alifuru.">
+<title>RoyaltyMint — Your Token. Your Community. Your Royalties.</title>
+<meta name="description" content="Launch Solana Token-2022 creator tokens with transfer-fee royalties enforced by the token program. Try free on devnet, launch for real on mainnet. By alifuru.">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
 <script type="importmap">
@@ -28,14 +28,14 @@
   </div>
   <span class="devnet-tag" id="networkTag">DEVNET · LIVE</span>
   <nav class="nav">
-    <a href="#tokens">Tokens</a>
+    <a href="#dashboard">Dashboard</a>
+    <a href="#tokens">Explorer</a>
     <a href="#create">Create</a>
-    <a href="#explore">Explore</a>
+    <a href="#revenue">Royalties</a>
+    <a href="#explore">Plugins</a>
     <a href="#agents">AI Agents</a>
-    <a href="docs.html">Documentation</a>
+    <a href="docs.html">Docs</a>
     <a href="whitepaper.html">Whitepaper</a>
-    <a href="#how">How it works</a>
-    <a href="#proof">Live proof</a>
   </nav>
   <div class="wallet-box">
     <span class="wallet-balance" id="walletBalance" hidden></span>
@@ -44,82 +44,228 @@
 </header>
 
 <main>
+  <!-- ===== Landing hero ===== -->
   <section class="hero">
-    <div class="hero-badge" id="heroBadge">⚡ Solana Token-2022 · Live on devnet</div>
-    <h1>Creator tokens with royalties<br><span class="grad">that can't be bypassed.</span></h1>
-    <p class="hero-sub">Connect your wallet and launch your community token on <strong id="heroNetwork">Solana devnet</strong> in one transaction. The transfer fee lives <strong>inside the token itself</strong> — every trade, every wallet-to-wallet move, automatically pays you. No marketplace promises. No opt-outs.</p>
-    <div class="hero-cta">
-      <a class="btn btn-primary" href="#create">🚀 Launch your token</a>
-      <a class="btn btn-ghost" href="#how">How royalties work</a>
+    <div class="hero-copy">
+      <div class="hero-badge" id="heroBadge">⚡ Solana Token-2022 · Live on devnet</div>
+      <h1>Your Token.<br>Your Community.<br><span class="grad">Your Royalties.</span></h1>
+      <p class="hero-sub">Launch Solana tokens with transparent transfer royalties on <strong id="heroNetwork">Solana devnet</strong>. The fee lives <strong>inside the token itself</strong>, enforced by Solana's Token-2022 program on every transfer — manage your whole creator ecosystem from one dashboard.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#create">Launch Token →</a>
+        <a class="btn btn-ghost" href="#how">How royalties work</a>
+      </div>
+      <div class="hero-stats">
+        <div><strong id="statTokens">—</strong><span>tokens listed here</span></div>
+        <div><strong id="statPools">—</strong><span>live pools (devnet)</span></div>
+        <div><strong id="statVolume">—</strong><span>real trade volume (SOL)</span></div>
+      </div>
+      <p class="hint" id="heroHint" style="margin-top:1rem">No real SOL? Try everything free on <strong>Devnet</strong> first — devnet tokens have no real-world value. Need devnet SOL? <a href="https://faucet.solana.com" target="_blank" rel="noopener" class="accent-link">Get it from the faucet ↗</a> Ready for real? Switch to <strong>Mainnet</strong> above.</p>
     </div>
-    <div class="hero-stats">
-      <div><strong id="statTokens">—</strong><span>tokens listed here</span></div>
-      <div><strong>1%</strong><span>genesis example fee</span></div>
-      <div><strong>0</strong><span>ways to bypass it</span></div>
+    <div class="hero-visual" aria-hidden="true">
+      <div class="coin-orbit">
+        <div class="coin"><span class="coin-crown">👑</span><span class="coin-bars"><i></i><i></i><i></i></span></div>
+        <div class="orbit-ring"></div>
+        <div class="orbit-dot d1"></div><div class="orbit-dot d2"></div><div class="orbit-dot d3"></div>
+      </div>
     </div>
-    <p class="hint center" id="heroHint" style="margin-top:1rem">No real SOL? Try everything free on <strong>Devnet</strong> first — devnet tokens have no real-world value. Need devnet SOL? <a href="https://faucet.solana.com" target="_blank" rel="noopener" style="color:var(--accent);font-weight:800">Get it from the faucet ↗</a> Ready for real? Switch to <strong>Mainnet</strong> above.</p>
   </section>
 
+  <!-- ===== Dashboard utama ===== -->
+  <section id="dashboard" class="section">
+    <div class="section-head"><h2>👑 Creator Dashboard</h2><span class="live-tag">Your wallet · real RPC data</span></div>
+    <div class="dash-shell">
+      <aside class="dash-side">
+        <div class="dash-brand">👑 RoyaltyMint</div>
+        <button class="dash-nav is-active" data-dash="overview">▦ Overview</button>
+        <button class="dash-nav" data-dash="mytokens">🪙 My Tokens</button>
+        <a class="dash-nav" href="#create">＋ Create Token</a>
+        <button class="dash-nav" data-dash="royalties">👑 Royalties</button>
+        <button class="dash-nav" data-dash="analytics">📊 Analytics</button>
+        <button class="dash-nav" data-dash="transactions">⇄ Transactions</button>
+        <button class="dash-nav" data-dash="settings">⚙ Settings</button>
+        <div class="dash-side-foot">
+          <strong>Creator Royalty Platform</strong>
+          <span>Create. Earn. Grow.</span>
+        </div>
+      </aside>
+      <div class="dash-main">
+        <div class="dash-panel" id="dash-overview">
+          <h3 id="dashWelcome">Welcome, Creator 👋</h3>
+          <p class="hint" id="dashSub">Connect your wallet to load your real on-chain numbers. Nothing here is invented — empty means empty.</p>
+          <div class="stat-grid">
+            <div class="stat-card"><span>🪙 My tokens</span><strong id="dMyTokens">—</strong><small id="dMyTokensSub">created from this browser</small></div>
+            <div class="stat-card"><span>👑 Claimable royalties</span><strong id="dClaimable">—</strong><small>withheld fees, on-chain</small></div>
+            <div class="stat-card"><span>⇄ Pool volume</span><strong id="dVolume">—</strong><small>real trades, SOL</small></div>
+            <div class="stat-card"><span>👥 Top holders</span><strong id="dHolders">—</strong><small>across listed tokens</small></div>
+          </div>
+          <div class="dash-cols">
+            <div class="card">
+              <div class="chart-head"><strong>Royalty &amp; trade activity</strong><span id="dashChartStatus">from real pool trades</span></div>
+              <canvas id="dashChart" class="activity-chart" width="440" height="180" aria-label="Daily trade volume chart from real pool trades"></canvas>
+              <p class="hint">Daily SOL volume from RoyaltyMint Market trades parsed from on-chain logs. No trades = empty chart.</p>
+            </div>
+            <div class="card">
+              <div class="chart-head"><strong>Available to claim</strong></div>
+              <div class="claim-big" id="dClaimBig">—</div>
+              <p class="hint" id="dClaimNote">Connect the creator wallet to scan withheld transfer fees.</p>
+              <a class="btn btn-primary btn-block" href="#revenue" style="text-align:center">Claim Fees</a>
+              <p class="hint center" id="dClaimedNote"></p>
+            </div>
+          </div>
+        </div>
+        <div class="dash-panel" id="dash-mytokens" hidden>
+          <h3>My Tokens</h3>
+          <p class="hint" style="margin-bottom:1rem">Tokens created from this browser on the selected network, enriched live from RPC. Global listing arrives with the indexer (roadmap step 6).</p>
+          <div class="grid" id="myTokenGrid"></div>
+          <p class="empty" id="myTokensEmpty" hidden>No tokens yet on this network. <a href="#create" class="accent-link">Create your first token →</a></p>
+        </div>
+        <div class="dash-panel" id="dash-royalties" hidden>
+          <h3>Royalties</h3>
+          <p class="hint" style="margin-bottom:1rem">Withheld transfer fees per token where your wallet is the withdraw authority. Full claim flow is in the Revenue Dashboard below.</p>
+          <div id="dashRoyalties" class="plugin-out" style="max-height:none"></div>
+          <a class="btn btn-primary" href="#revenue" style="margin-top:1rem">Open Revenue Dashboard</a>
+        </div>
+        <div class="dash-panel" id="dash-analytics" hidden>
+          <h3>Analytics</h3>
+          <div id="dashAnalytics" class="plugin-out" style="max-height:none"></div>
+        </div>
+        <div class="dash-panel" id="dash-transactions" hidden>
+          <h3>Transactions</h3>
+          <p class="hint" style="margin-bottom:1rem">Latest signatures for your connected wallet on the selected network, from RPC.</p>
+          <div id="dashTx" class="plugin-out" style="max-height:none"></div>
+        </div>
+        <div class="dash-panel" id="dash-settings" hidden>
+          <h3>Settings</h3>
+          <ul class="preview-list">
+            <li><span>Network</span><strong id="setNetwork">Solana DEVNET</strong></li>
+            <li><span>Wallet</span><strong id="setWallet">Not connected</strong></li>
+            <li><span>Market program (devnet)</span><strong style="word-break:break-all">EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9</strong></li>
+          </ul>
+          <div class="proof-links">
+            <a class="btn btn-ghost" href="#agents">AI Agent key</a>
+            <a class="btn btn-ghost" href="docs.html">Documentation</a>
+            <a class="btn btn-ghost" href="whitepaper.html">Whitepaper</a>
+          </div>
+          <p class="hint" style="margin-top:1rem">No account, no password, no backend: your wallet is your identity and signs everything. Agent keys live only as a hash in this browser.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Token Explorer ===== -->
   <section id="tokens" class="section">
     <div class="section-head">
-      <h2 id="tokensTitle">🔥 Creator tokens on devnet</h2>
+      <h2 id="tokensTitle">🔎 Token Explorer — devnet</h2>
       <span class="live-tag">On-chain data · no indexer yet</span>
     </div>
-    <p class="hint" id="tokensHint" style="margin-bottom:1rem">Honest listing: the genesis example below plus tokens created from <em>this browser</em> on devnet (saved locally, per network). A global indexer/backend is coming — supply and fee are read live from devnet RPC.</p>
+    <p class="hint" id="tokensHint" style="margin-bottom:1rem">Honest listing: the genesis example plus tokens created from <em>this browser</em> on devnet (saved locally, per network). A global indexer is roadmap step 6 — supply, fee, price and volume are read live from RPC.</p>
     <div class="search-row">
-      <input type="search" id="searchInput" placeholder="Search name or symbol…" aria-label="Search tokens">
+      <input type="search" id="searchInput" placeholder="Search token, symbol, or mint address…" aria-label="Search tokens">
       <select id="sortSelect" aria-label="Sort tokens">
-        <option value="newest">Newest first</option>
-        <option value="fee">Highest creator fee</option>
-        <option value="supply">Largest supply</option>
+        <option value="trending">Trending</option>
+        <option value="newest">Newest</option>
+        <option value="volume">Highest Volume</option>
+        <option value="royalty">Top Royalty</option>
       </select>
+    </div>
+    <div class="explorer-tabs" role="tablist" aria-label="Explorer categories">
+      <button class="exp-tab is-active" data-sort="trending">🔥 Trending</button>
+      <button class="exp-tab" data-sort="newest">🆕 Newest</button>
+      <button class="exp-tab" data-sort="volume">📈 Highest Volume</button>
+      <button class="exp-tab" data-sort="royalty">👑 Top Royalty</button>
     </div>
     <div class="grid" id="tokenGrid"></div>
     <p class="empty" id="emptyState" hidden>No tokens match your search. Create the first one below 👇</p>
     <p class="empty" id="noTokensState" hidden>No tokens created from this browser on this network yet. Create the first one below 👇</p>
   </section>
 
+  <!-- ===== Create Token Wizard ===== -->
   <section id="create" class="section">
-    <div class="section-head"><h2>🛠️ Create your creator token</h2><span class="live-tag" id="createTag">Real devnet transaction</span></div>
+    <div class="section-head"><h2>🛠️ Create Token Wizard</h2><span class="live-tag" id="createTag">Real devnet transaction</span></div>
     <div class="create-wrap">
-      <form class="card form" id="createForm">
-        <label>Token name
-          <input type="text" id="fName" maxlength="32" placeholder="e.g. Nara Snack Club" required>
-        </label>
-        <label>Symbol
-          <input type="text" id="fSymbol" maxlength="8" placeholder="e.g. NARA" required style="text-transform:uppercase">
-        </label>
-        <label>Description
-          <textarea id="fDesc" rows="3" maxlength="240" placeholder="What is your community about?"></textarea>
-        </label>
-        <label>Token image
-          <input type="file" id="fImage" accept="image/*">
-          <span class="hint">Preview + listing image are saved in this browser. On-chain metadata stores name, symbol, description and the URI below — image upload to IPFS/Arweave is coming with the backend.</span>
-        </label>
-        <label>Metadata / image URI (optional)
-          <input type="url" id="fUri" maxlength="200" placeholder="https://… (stored on-chain)">
-        </label>
-        <label class="fee-label">Creator royalty fee: <strong id="feeValue">1.0%</strong>
-          <input type="range" id="fFee" min="0" max="5" step="0.1" value="1">
-          <span class="hint">Charged on every transfer, enforced by the Token-2022 program itself. You are the fee authority — 100% of it is yours.</span>
-        </label>
-        <label>Total supply
-          <input type="number" id="fSupply" min="1" value="1000000">
-        </label>
-        <div class="mainnet-warning" id="mainnetWarning" hidden>
-          <strong>⚠️ Mainnet = real SOL, permanent token.</strong>
-          <p>Creating this token spends real SOL from your wallet (about <strong>0.02–0.05 SOL</strong> for rent + fees). The mint, fee and supply are <strong>permanent</strong> — they cannot be deleted or undone. Make sure your wallet (Phantom/Solflare) is also set to <strong>Mainnet</strong>. No real SOL yet? Switch back to Devnet above and try free first.</p>
-          <label class="mainnet-confirm"><input type="checkbox" id="mainnetConfirm"> I understand this spends real SOL on mainnet and the token is permanent.</label>
+      <form class="card form" id="createForm" novalidate>
+        <ol class="wizard-steps" id="wizardSteps">
+          <li class="is-active" data-step="1"><i>1</i>Info</li>
+          <li data-step="2"><i>2</i>Economics</li>
+          <li data-step="3"><i>3</i>Royalty</li>
+          <li data-step="4"><i>4</i>Review</li>
+          <li data-step="5"><i>5</i>Deploy</li>
+        </ol>
+
+        <fieldset class="wizard-pane" data-pane="1">
+          <legend>1 · Token Information</legend>
+          <label>Token name
+            <input type="text" id="fName" maxlength="32" placeholder="e.g. Nara Snack Club" required>
+          </label>
+          <label>Symbol
+            <input type="text" id="fSymbol" maxlength="8" placeholder="e.g. NARA" required style="text-transform:uppercase">
+          </label>
+          <label>Description
+            <textarea id="fDesc" rows="3" maxlength="240" placeholder="What is your community about?"></textarea>
+          </label>
+          <label>Token image
+            <input type="file" id="fImage" accept="image/*">
+            <span class="hint">Preview + listing image are saved in this browser. On-chain metadata stores name, symbol, description and the URI below — image upload to IPFS is roadmap step 6.</span>
+          </label>
+          <label>Metadata / image URI (optional)
+            <input type="url" id="fUri" maxlength="200" placeholder="https://… (stored on-chain)">
+          </label>
+        </fieldset>
+
+        <fieldset class="wizard-pane" data-pane="2" hidden>
+          <legend>2 · Token Economics</legend>
+          <label>Total supply
+            <input type="number" id="fSupply" min="1" value="1000000">
+            <span class="hint">Minted in full to your wallet. Decimals: 6 (fixed). Mint authority stays with your wallet — revoke options are on the roadmap, not hidden.</span>
+          </label>
+          <div class="fee-sim">
+            <h4>What this means</h4>
+            <p id="econSummary">1,000,000 tokens, 6 decimals, full supply to your wallet in the same transaction.</p>
+          </div>
+        </fieldset>
+
+        <fieldset class="wizard-pane" data-pane="3" hidden>
+          <legend>3 · Royalty Configuration</legend>
+          <label class="fee-label">Creator royalty fee: <strong id="feeValue">1.0%</strong>
+            <input type="range" id="fFee" min="0" max="5" step="0.1" value="1">
+            <span class="hint">Charged on every transfer, enforced by the Token-2022 program itself. You are the fee + withdraw authority — 100% of it is yours. Max fee cap: 1% of supply per transfer.</span>
+          </label>
+          <div class="fee-sim">
+            <h4>Fee simulator</h4>
+            <label>Someone transfers <input type="number" id="simAmount" value="100" min="0"> tokens</label>
+            <p id="simResult">Receiver gets <strong>99</strong> · You earn <strong>1</strong> automatically.</p>
+          </div>
+        </fieldset>
+
+        <fieldset class="wizard-pane" data-pane="4" hidden>
+          <legend>4 · Review &amp; Preview</legend>
+          <ul class="preview-list" id="reviewList"></ul>
+          <p class="hint">Estimated network cost: rent + fees, about 0.02–0.05 SOL on the selected network (devnet SOL is free from the faucet). RoyaltyMint charges no platform fee today — if that ever changes it will be shown here before you sign.</p>
+        </fieldset>
+
+        <fieldset class="wizard-pane" data-pane="5" hidden>
+          <legend>5 · Deploy Token</legend>
+          <div class="mainnet-warning" id="mainnetWarning" hidden>
+            <strong>⚠️ Mainnet = real SOL, permanent token.</strong>
+            <p>Creating this token spends real SOL from your wallet (about <strong>0.02–0.05 SOL</strong> for rent + fees). The mint, fee and supply are <strong>permanent</strong> — they cannot be deleted or undone. Make sure your wallet (Phantom/Solflare) is also set to <strong>Mainnet</strong>. No real SOL yet? Switch back to Devnet above and try free first.</p>
+            <label class="mainnet-confirm"><input type="checkbox" id="mainnetConfirm"> I understand this spends real SOL on mainnet and the token is permanent.</label>
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" id="createBtn">Create token on devnet</button>
+          <p class="hint center" id="createStatus">Your wallet signs one transaction: mint + metadata + full supply to your wallet. Costs a small amount of devnet SOL for rent + fees.</p>
+          <div id="createResult" hidden></div>
+        </fieldset>
+
+        <div class="wizard-nav">
+          <button type="button" class="btn btn-ghost" id="wizBack" hidden>← Back</button>
+          <span class="hint" id="wizHint">Step 1 of 5 — Token Information</span>
+          <button type="button" class="btn btn-primary" id="wizNext">Next Step →</button>
         </div>
-        <button class="btn btn-primary btn-block" type="submit" id="createBtn">Create token on devnet</button>
-        <p class="hint center" id="createStatus">Your wallet signs one transaction: mint + metadata + full supply to your wallet. Costs a small amount of devnet SOL for rent + fees.</p>
-        <div id="createResult" hidden></div>
       </form>
 
       <div class="card preview">
         <h3>Live preview</h3>
         <div class="preview-token">
-          <img id="pImage" alt="Token image preview" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23222'/><text x='50' y='68' font-size='52' text-anchor='middle'>👑</text></svg>">
+          <img id="pImage" alt="Token image preview" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231a1033'/><text x='50' y='68' font-size='52' text-anchor='middle'>👑</text></svg>">
           <div>
             <div class="preview-name" id="pName">Your Token</div>
             <div class="preview-symbol" id="pSymbol">$SYMBOL</div>
@@ -133,15 +279,38 @@
           <li><span>Network</span><strong id="pNetwork">Solana DEVNET</strong></li>
         </ul>
         <div class="fee-sim">
-          <h4>Fee simulator</h4>
-          <label>Someone transfers <input type="number" id="simAmount" value="100" min="0"> tokens</label>
-          <p id="simResult">Receiver gets <strong>99</strong> · You earn <strong>1</strong> automatically.</p>
+          <h4>How you earn</h4>
+          <p>Every transfer withholds your fee inside the recipient account. Harvest + withdraw it anytime from the Revenue Dashboard — signed by your wallet.</p>
         </div>
       </div>
     </div>
   </section>
 
+  <!-- ===== Creator Revenue Dashboard ===== -->
+  <section id="revenue" class="section">
+    <div class="section-head"><h2>💰 Creator Revenue Dashboard</h2><span class="live-tag">Withheld fees · claim on-chain</span></div>
+    <div class="stat-grid stat-grid-3">
+      <div class="stat-card"><span>Total accumulated (claimable now)</span><strong id="revAccumulated">—</strong><small>withheld in holder accounts + mint</small></div>
+      <div class="stat-card"><span>Available to withdraw</span><strong id="revAvailable">—</strong><small>where your wallet is withdraw authority</small></div>
+      <div class="stat-card"><span>Total withdrawn (this browser)</span><strong id="revWithdrawn">0</strong><small>claims recorded locally with tx links</small></div>
+    </div>
+    <div class="dash-cols">
+      <div class="card">
+        <div class="chart-head"><strong>Earnings overview</strong><span>real pool trade volume / day (SOL)</span></div>
+        <canvas id="revChart" class="activity-chart" width="440" height="180" aria-label="Earnings bar chart from real pool trades"></canvas>
+        <p class="hint">Bars are real daily SOL volume across listed pools. Royalty amounts themselves are in token units, listed per token on the right.</p>
+      </div>
+      <div class="card">
+        <div class="chart-head"><strong>Claim royalties</strong><span id="revStatus">connect creator wallet</span></div>
+        <div id="revList" class="rev-list"><p class="hint">Connect the wallet that created your token. We scan holder accounts for withheld fees on-chain — no invented balances.</p></div>
+        <button class="btn btn-ghost btn-block" id="revRefresh" style="margin-top:.8rem">↻ Rescan withheld fees</button>
+        <h3 style="margin:1.2rem 0 .6rem">Recent activity</h3>
+        <div id="revActivity" class="plugin-out" style="max-height:180px"></div>
+      </div>
+    </div>
+  </section>
 
+  <!-- ===== Plugins / Explore ===== -->
   <section id="explore" class="section">
     <div class="section-head"><h2>🧩 Explore &amp; Plugins</h2><span class="live-tag">Real RPC data · runs in your browser</span></div>
     <p class="hint" style="margin-bottom:1rem">Built-in plugins below read live Solana RPC / your connected wallet. No backend, no invented data. Community plugins are links <em>you</em> add — stored only in this browser, never executed by RoyaltyMint.</p>
@@ -179,6 +348,7 @@
     </div>
   </section>
 
+  <!-- ===== AI Agent Connector ===== -->
   <section id="agents" class="section">
     <div class="section-head"><h2>🤖 AI Agent Connector</h2><span class="live-tag">MCP-ready manifest · unsigned transactions</span></div>
     <div class="card">
@@ -216,20 +386,13 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
     </div>
   </section>
 
-
-  <section id="roadmap" class="section">
-    <div class="section-head"><h2>🗺️ Roadmap</h2><span class="live-tag">Honest status: done / in progress / planned</span></div>
-    <div class="card compare"><table>
-      <thead><tr><th>#</th><th>Milestone</th><th>Status</th></tr></thead>
-      <tbody><tr><td>1</td><td>Token-2022 mint + unbypassable fee, devnet/mainnet toggle</td><td><strong>DONE</strong></td></tr><tr><td>2</td><td>Bonding-curve market + real price & candlesticks (devnet)</td><td><strong>DONE</strong></td></tr><tr><td>3</td><td>Explore plugins + AI Agent Connector (no private keys)</td><td><strong>DONE</strong></td></tr><tr><td>4</td><td>Documentation, Whitepaper & Comparison Tool</td><td><strong>DONE</strong></td></tr><tr><td>5</td><td>Community: Discord + Telegram (links coming from the founder)</td><td><strong>PLANNED</strong></td></tr><tr><td>6</td><td>Global listing indexer + IPFS image upload</td><td><strong>PLANNED</strong></td></tr><tr><td>7</td><td>Independent security audit of the market program</td><td><strong>PLANNED</strong></td></tr><tr><td>8</td><td>Colosseum Eternal sprint — start by 20 Mar 2027, weekly progress videos</td><td><strong>PLANNED</strong></td></tr><tr><td>9</td><td>Mainnet market — AMM program deployment funded by proven traction / award, after Colosseum, not before</td><td><strong>PLANNED</strong></td></tr></tbody>
-    </table></div>
-  </section>
+  <!-- ===== How it works ===== -->
   <section id="how" class="section">
-    <div class="section-head"><h2>💸 How unbypassable royalties work</h2></div>
+    <div class="section-head"><h2>💸 How creator royalties work</h2></div>
     <div class="steps">
       <article class="card step"><div class="step-num">1</div><h3>Fee lives in the token</h3><p>Your mint is created with the Token-2022 <em>TransferFee</em> extension. The rule is enforced by Solana's official token program — not by a marketplace.</p></article>
-      <article class="card step"><div class="step-num">2</div><h3>Every transfer pays you</h3><p>DEX trade, wallet-to-wallet, any app: the fee is withheld automatically. Nobody can choose to skip it, unlike marketplace royalties.</p></article>
-      <article class="card step"><div class="step-num">3</div><h3>Harvest &amp; withdraw</h3><p>Withheld fees accumulate in recipient accounts. You harvest them to your account and withdraw — your earnings, on your schedule.</p></article>
+      <article class="card step"><div class="step-num">2</div><h3>Every transfer pays you</h3><p>DEX trade, wallet-to-wallet, any app that moves the token through Token-2022: the fee is withheld automatically. Traders cannot opt out the way they can with marketplace royalties.</p></article>
+      <article class="card step"><div class="step-num">3</div><h3>Harvest &amp; withdraw</h3><p>Withheld fees accumulate in recipient accounts. From the Revenue Dashboard you harvest them to the mint and withdraw to your wallet — your earnings, on your schedule.</p></article>
     </div>
     <div class="card compare">
       <h3>Marketplace royalty vs RoyaltyMint</h3>
@@ -237,31 +400,72 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
         <thead><tr><th></th><th>Marketplace promise</th><th>Token-2022 fee</th></tr></thead>
         <tbody>
           <tr><td>Who enforces it?</td><td>Each marketplace</td><td>Solana token program</td></tr>
-          <tr><td>Can traders bypass?</td><td>Yes — use another venue</td><td>No — fee is in the token</td></tr>
+          <tr><td>Can traders bypass?</td><td>Yes — use another venue</td><td>Fee is in the token; Token-2022 transfers withhold it</td></tr>
           <tr><td>Wallet-to-wallet</td><td>No royalty</td><td>Royalty still charged</td></tr>
         </tbody>
       </table>
+      <p class="hint" style="margin-top:.8rem">Honest limit: the fee applies to transfers processed under Token-2022 rules and compatible integrations. Authority, max fee and audit status are shown openly — see the <a href="whitepaper.html" class="accent-link">whitepaper</a>.</p>
     </div>
+  </section>
+
+  <!-- ===== Keunggulan Utama ===== -->
+  <section id="advantages" class="section">
+    <div class="section-head"><h2>✨ Why RoyaltyMint</h2></div>
+    <div class="adv-grid">
+      <article class="card adv"><span>🛡️</span><h3>Program-enforced royalties</h3><p>Token-2022 TransferFee, withheld on-chain — not a marketplace promise.</p></article>
+      <article class="card adv"><span>⚡</span><h3>Easy to use</h3><p>5-step wizard, live preview, fee simulator, free devnet trial before real SOL.</p></article>
+      <article class="card adv"><span>📊</span><h3>Full transparency</h3><p>Real RPC numbers only. Empty states stay empty — no invented users or volume.</p></article>
+      <article class="card adv"><span>🚀</span><h3>Solana ecosystem</h3><p>Phantom/Solflare wallets, bonding-curve market, plugins and an AI agent connector.</p></article>
+      <article class="card adv"><span>👑</span><h3>Sustainable creator income</h3><p>Claim withheld fees anytime with your own wallet signature.</p></article>
+    </div>
+  </section>
+
+  <!-- ===== Roadmap 90 hari ===== -->
+  <section id="roadmap90" class="section">
+    <div class="section-head"><h2>🗺️ 90-Day Development Roadmap</h2><span class="live-tag">5 phases · honest status</span></div>
+    <div class="road90">
+      <article class="card phase is-done"><div class="phase-head"><i>1</i><div><h3>Product Foundation</h3><span>Days 1–15</span></div><b>IN PROGRESS</b></div>
+        <ul><li>Design system: dark premium purple/blue</li><li>Landing page + navigation redesign</li><li>Responsive creator dashboard</li><li>Wallet onboarding (Phantom/Solflare)</li></ul></article>
+      <article class="card phase"><div class="phase-head"><i>2</i><div><h3>Core Product</h3><span>Days 16–35</span></div><b>IN PROGRESS</b></div>
+        <ul><li>Create Token Wizard (5 steps)</li><li>Creator Revenue Dashboard + claim fees</li><li>Fee calculator &amp; cost simulation</li><li>Transaction history &amp; token detail</li></ul></article>
+      <article class="card phase"><div class="phase-head"><i>3</i><div><h3>Data &amp; Infrastructure</h3><span>Days 36–55</span></div><b>PLANNED</b></div>
+        <ul><li>Global token indexer (verifiable data)</li><li>IPFS metadata &amp; image storage</li><li>Global Token Explorer</li><li>Monitoring &amp; error alerts</li></ul></article>
+      <article class="card phase"><div class="phase-head"><i>4</i><div><h3>Business Model</h3><span>Days 56–75</span></div><b>PLANNED</b></div>
+        <ul><li>Transparent creation fee (shown before signing)</li><li>Premium plan &amp; pricing page</li><li>Referral tracking</li><li>Terms, privacy &amp; risk disclosure</li></ul></article>
+      <article class="card phase"><div class="phase-head"><i>5</i><div><h3>Launch Preparation</h3><span>Days 76–90</span></div><b>PLANNED</b></div>
+        <ul><li>Independent security audit</li><li>Beta testing with real creators</li><li>UX fixes from real feedback</li><li>Staged launch after safety gates pass</li></ul></article>
+    </div>
+    <p class="hint" style="margin-top:1rem">90 days is a work plan, not a guarantee of mainnet safety. Audit, wallet/DEX compatibility testing and risk review remain required before real-fund launch.</p>
+  </section>
+
+  <!-- ===== Roadmap proyek (9 langkah) ===== -->
+  <section id="roadmap" class="section">
+    <div class="section-head"><h2>🧭 Project Roadmap</h2><span class="live-tag">Honest status: done / in progress / planned</span></div>
+    <div class="card compare"><table>
+      <thead><tr><th>#</th><th>Milestone</th><th>Status</th></tr></thead>
+      <tbody><tr><td>1</td><td>Token-2022 mint + program-enforced fee, devnet/mainnet toggle</td><td><strong>DONE</strong></td></tr><tr><td>2</td><td>Bonding-curve market + real price &amp; candlesticks (devnet)</td><td><strong>DONE</strong></td></tr><tr><td>3</td><td>Explore plugins + AI Agent Connector (no private keys)</td><td><strong>DONE</strong></td></tr><tr><td>4</td><td>Documentation, Whitepaper &amp; Comparison Tool</td><td><strong>DONE</strong></td></tr><tr><td>5</td><td>Community: Discord + Telegram (links coming from the founder)</td><td><strong>PLANNED</strong></td></tr><tr><td>6</td><td>Global listing indexer + IPFS image upload</td><td><strong>PLANNED</strong></td></tr><tr><td>7</td><td>Independent security audit of the market program</td><td><strong>PLANNED</strong></td></tr><tr><td>8</td><td>Colosseum Eternal sprint — start by 20 Mar 2027, weekly progress videos</td><td><strong>PLANNED</strong></td></tr><tr><td>9</td><td>Mainnet market — AMM program deployment funded by proven traction / award, after Colosseum, not before</td><td><strong>PLANNED</strong></td></tr></tbody>
+    </table></div>
   </section>
 
   <section id="proof" class="section">
     <div class="section-head"><h2>🧪 Live devnet proof</h2></div>
     <div class="card proof">
-      <p>Our genesis example is live on Solana devnet: a Token-2022 mint with a 1% transfer fee (cap 1 token). We minted 1,000, transferred 100 → receiver got 99, then harvested the 1-token fee back. Four finalized transactions, tests 5/5 green.</p>
+      <p>Our genesis example is live on Solana devnet: a Token-2022 mint with a 1% transfer fee (cap 1 token). We minted 1,000, transferred 100 → receiver got 99, then harvested the 1-token fee back. The bonding-curve market program is live on devnet at <code style="word-break:break-all">EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9</code> — buy/sell proof is in the token detail chart.</p>
       <div class="mint-box">
         <span>Genesis mint (devnet)</span>
         <code id="mintAddress">BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59</code>
         <button class="btn btn-small" id="copyMint">Copy</button>
       </div>
       <div class="proof-links">
-        <a class="btn btn-ghost" href="https://explorer.solana.com/address/BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59?cluster=devnet" target="_blank" rel="noopener">View on Solana Explorer ↗</a>
+        <a class="btn btn-ghost" href="https://explorer.solana.com/address/BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59?cluster=devnet" target="_blank" rel="noopener">Genesis on Explorer ↗</a>
+        <a class="btn btn-ghost" href="https://explorer.solana.com/address/EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9?cluster=devnet" target="_blank" rel="noopener">Market program ↗</a>
       </div>
     </div>
   </section>
 </main>
 
 <footer>
-  <p><strong>RoyaltyMint</strong> by alifuru · Live on Solana <strong>devnet + mainnet</strong> — try free on devnet (no real-world value), launch for real on mainnet (real SOL, permanent). Nothing here is financial advice.</p>
+  <p><strong>RoyaltyMint</strong> by alifuru · The Creator Royalty Ecosystem — Create. Earn. Grow. Live on Solana <strong>devnet + mainnet</strong>: try free on devnet (no real-world value), launch for real on mainnet (real SOL, permanent). Program not yet independently audited. Nothing here is financial advice.</p>
   <p>Founder: <a href="https://x.com/CrisyeHet93" target="_blank" rel="noopener">𝕏 @CrisyeHet93</a> · Discord @elcriscuy · <a href="docs.html">Documentation</a> · <a href="whitepaper.html">Whitepaper</a> · <a href="compare.html">Comparison Tool</a></p>
 </footer>
 

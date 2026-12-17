@@ -245,12 +245,116 @@ function openModal(t) {
       <li><span>Standard</span><strong>Token-2022 TransferFee</strong></li>
       <li><span>Mint</span><strong style="word-break:break-all">${esc(t.mint)}</strong></li>
     </ul>
+    <div class="chart-box">
+      <div class="chart-head"><strong>📊 On-chain transfer activity</strong><span id="chartStatus">Loading from RPC…</span></div>
+      <canvas id="activityChart" class="activity-chart" width="440" height="180" aria-label="Candlestick chart of on-chain transfer activity"></canvas>
+      <p class="hint">Candles show transfer volume per interval (open = first transfer, close = last, wicks = min–max). This is activity, <strong>not price</strong> — no liquidity pool or market price exists yet.</p>
+    </div>
     <a class="btn btn-primary btn-block" style="text-align:center" target="_blank" rel="noopener"
        href="${esc(explorerAddress(t.mint))}">View on Solana Explorer ↗</a>
     <p class="hint center" style="margin-top:.6rem">Trading needs a DEX liquidity pool — coming next. ${net().isMainnet ? "Mainnet token — real, permanent." : "Devnet token, no real value."}</p>`;
   $("modalBackdrop").hidden = false;
+  loadActivityChart(t);
 }
 function closeModal() { $("modalBackdrop").hidden = true; }
+
+/* ---------- candlestick: on-chain transfer activity (NOT price) ---------- */
+// Real data only: recent signatures for the mint, parsed token-balance
+// changes for this mint = tokens moved per transaction. No pool exists,
+// so there is no market price to chart — candles aggregate transfer volume.
+let chartSeq = 0;
+async function loadActivityChart(t) {
+  const seq = ++chartSeq, conn = connection, key = networkKey;
+  const status = () => $("chartStatus");
+  try {
+    const sigs = await conn.getSignaturesForAddress(new PublicKey(t.mint), { limit: 50 });
+    const ok = sigs.filter((s) => !s.err && s.blockTime);
+    if (!ok.length) { if (seq === chartSeq && status()) status().textContent = "No on-chain transfers yet"; drawCandles([]); return; }
+    // Public RPC has no batch parsed-transactions method; fetch per signature.
+    const txs = await Promise.all(ok.map((s) =>
+      conn.getParsedTransaction(s.signature, { maxSupportedTransactionVersion: 0 }).catch(() => null)));
+    if (seq !== chartSeq || key !== networkKey) return; // modal/network changed
+    const events = [];
+    txs.forEach((tx, i) => {
+      if (!tx?.meta) return;
+      const pre = new Map((tx.meta.preTokenBalances || []).filter((b) => b.mint === t.mint)
+        .map((b) => [b.accountIndex, b.uiTokenAmount.uiAmount || 0]));
+      let moved = 0;
+      for (const b of tx.meta.postTokenBalances || []) {
+        if (b.mint !== t.mint) continue;
+        const diff = (b.uiTokenAmount.uiAmount || 0) - (pre.get(b.accountIndex) || 0);
+        if (diff > 0) moved += diff; // inflow side = tokens received/minted
+      }
+      if (moved > 0) events.push({ time: ok[i].blockTime, amount: moved });
+    });
+    events.sort((a, b) => a.time - b.time);
+    if (!events.length) { if (status()) status().textContent = "No token transfers found in recent history"; drawCandles([]); return; }
+    const candles = toCandles(events);
+    if (status()) status().textContent =
+      `${events.length} transfer${events.length === 1 ? "" : "s"} · ${fmt(Math.round(events.reduce((s, e) => s + e.amount, 0)))} $${t.symbol} moved`;
+    drawCandles(candles);
+  } catch {
+    if (seq === chartSeq && status()) status().textContent = "RPC unavailable — chart could not load";
+    if (seq === chartSeq) drawCandles([]);
+  }
+}
+function toCandles(events) {
+  const t0 = events[0].time, t1 = events[events.length - 1].time;
+  const buckets = Math.min(24, Math.max(1, events.length));
+  const span = Math.max(1, t1 - t0 + 1), width = span / buckets;
+  const groups = new Map();
+  for (const e of events) {
+    const idx = Math.min(buckets - 1, Math.floor((e.time - t0) / width));
+    if (!groups.has(idx)) groups.set(idx, []);
+    groups.get(idx).push(e.amount);
+  }
+  return [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([idx, amounts]) => ({
+    time: t0 + idx * width,
+    open: amounts[0], close: amounts[amounts.length - 1],
+    high: Math.max(...amounts), low: Math.min(...amounts),
+    volume: amounts.reduce((s, a) => s + a, 0),
+  }));
+}
+function drawCandles(candles) {
+  const canvas = $("activityChart");
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth || 440, H = 180;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = "11px system-ui, sans-serif";
+  if (!candles.length) {
+    ctx.fillStyle = "#9a9ab0"; ctx.textAlign = "center";
+    ctx.fillText("No transfer activity to chart yet.", W / 2, H / 2 - 8);
+    ctx.fillText("Candles appear after real on-chain transfers.", W / 2, H / 2 + 12);
+    return;
+  }
+  const padL = 8, padR = 52, padT = 14, padB = 22;
+  const max = Math.max(...candles.map((c) => c.high)) * 1.1 || 1;
+  const y = (v) => padT + (1 - v / max) * (H - padT - padB);
+  ctx.strokeStyle = "rgba(255,255,255,.08)"; ctx.fillStyle = "#9a9ab0"; ctx.textAlign = "left";
+  for (let i = 0; i <= 3; i++) {
+    const v = (max / 1.1) * (i / 3), yy = y(v);
+    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
+    ctx.fillText(fmt(Math.round(v)), W - padR + 6, yy + 4);
+  }
+  const slot = (W - padL - padR) / candles.length;
+  const bodyW = Math.max(3, Math.min(18, slot * 0.6));
+  candles.forEach((c, i) => {
+    const x = padL + slot * i + slot / 2;
+    const up = c.close >= c.open;
+    ctx.strokeStyle = ctx.fillStyle = up ? "#22ff9a" : "#ff3ca6";
+    ctx.beginPath(); ctx.moveTo(x, y(c.high)); ctx.lineTo(x, y(c.low)); ctx.stroke();
+    const top = y(Math.max(c.open, c.close)), bottom = y(Math.min(c.open, c.close));
+    ctx.fillRect(x - bodyW / 2, top, bodyW, Math.max(2, bottom - top));
+  });
+  ctx.fillStyle = "#9a9ab0";
+  const d = (ts) => new Date(ts * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  ctx.textAlign = "left"; ctx.fillText(d(candles[0].time), padL, H - 6);
+  ctx.textAlign = "right"; ctx.fillText(d(candles[candles.length - 1].time), W - padR, H - 6);
+}
 $("tokenGrid").addEventListener("click", (e) => {
   const card = e.target.closest(".token-card");
   if (card) openModal(tokens.find((t) => t.mint === card.dataset.mint));

@@ -37,6 +37,7 @@ Verified genesis proof (devnet): mint `BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYo
 
 - **[Technical Docs](https://royalty-mint.vercel.app/docs.html)** — architecture, market program instructions, agent + plugin manifests
 - **[Whitepaper](https://royalty-mint.vercel.app/whitepaper.html)** — deep dive into the unbypassable-royalty mechanism
+- **[Blueprint (PDF)](https://royalty-mint.vercel.app/blueprint.pdf)** — *RoyaltyMint: Complete Web3 Product, UI/UX & Technical Blueprint*, the development guide for this project (product concept, UI/UX, design system, architecture, database, API, security, monetization, 12-week roadmap). The PDF lives in this repository as [`blueprint.pdf`](blueprint.pdf) and is part of the project, not a separate document.
 - **[Website](https://royalty-mint.vercel.app)** — product overview, live tokens, launch & trading
 - **[Comparison Tool](https://royalty-mint.vercel.app/compare.html)** — marketplace royalty (bypassable, can be 0%) vs Token-2022 fee (automatic), plus launch costs
 
@@ -113,6 +114,7 @@ MIT — see the repository. Token launches and trades are your own responsibilit
 - **Website**: [royalty-mint.vercel.app](https://royalty-mint.vercel.app)
 - **Docs**: [royalty-mint.vercel.app/docs.html](https://royalty-mint.vercel.app/docs.html)
 - **Whitepaper**: [royalty-mint.vercel.app/whitepaper.html](https://royalty-mint.vercel.app/whitepaper.html)
+- **Blueprint (PDF)**: [royalty-mint.vercel.app/blueprint.pdf](https://royalty-mint.vercel.app/blueprint.pdf)
 - **Comparison Tool**: [royalty-mint.vercel.app/compare.html](https://royalty-mint.vercel.app/compare.html)
 - **X**: [@CrisyeHet93](https://x.com/CrisyeHet93)
 - **Discord**: @elcriscuy

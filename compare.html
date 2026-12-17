@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RoyaltyMint Comparison Tool — Marketplace Royalty vs Token-2022 Fee</title>
+<meta name="description" content="Compare bypassable marketplace royalties with automatic Token-2022 transfer fees, and launch costs. Honest numbers, labelled estimates.">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
+<style>
+.wp{max-width:860px;margin:0 auto;padding:2.5rem 5vw 4rem}
+.wp h1{font-size:clamp(2rem,5vw,3rem);line-height:1.1;letter-spacing:-.03em;margin:.6rem 0 1rem}
+.wp h2{font-size:1.45rem;margin:2.2rem 0 .7rem;color:var(--accent)}
+.wp p,.wp li{color:var(--muted);margin-bottom:.7rem}
+.wp strong{color:var(--text)}
+.wp table{width:100%;border-collapse:collapse;margin:1rem 0}
+.wp th,.wp td{padding:.6rem .8rem;border-bottom:1px solid var(--border);text-align:left;color:var(--muted)}
+.wp th{color:var(--accent)}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin:1.2rem 0}
+.calc label{font-weight:700}.calc input{margin-top:.4rem}
+.result{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1.1rem 1.3rem;margin-top:1rem}
+.result strong{color:var(--accent)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="index.html"><span class="logo-mark">👑</span> Royalty<span class="logo-accent">Mint</span></a>
+  <nav class="nav">
+    <a href="index.html#tokens">Tokens</a>
+    <a href="index.html#explore">Explore</a>
+    <a href="docs.html">Documentation</a>
+    <a href="whitepaper.html">Whitepaper</a>
+  </nav>
+  <a class="btn btn-primary" href="index.html">Open app</a>
+</header>
+
+<main class="wp">
+  <h1>Comparison Tool</h1>
+  <p>Two honest comparisons. We do <strong>not</strong> quote other DEXs' prices here — pool quotes depend on live liquidity we cannot verify from a static page, so inventing them would be exactly the kind of number we refuse to publish. What can be compared exactly is the royalty mechanism and the launch cost structure.</p>
+
+  <h2>1. Royalty: marketplace promise vs Token-2022 fee</h2>
+  <table>
+    <tr><th></th><th>Marketplace royalty</th><th>RoyaltyMint (Token-2022)</th></tr>
+    <tr><td>Who enforces it?</td><td>Each marketplace, if it chooses to</td><td>Solana's token program, always</td></tr>
+    <tr><td>Can traders bypass?</td><td>Yes — venues that skip royalties pay 0%</td><td>No — fee is inside the token</td></tr>
+    <tr><td>Wallet-to-wallet</td><td>0%</td><td>Fee still withheld</td></tr>
+    <tr><td>Our own market trades</td><td>n/a</td><td>Fee withheld on buy and sell</td></tr>
+  </table>
+  <div class="card">
+    <h3>Calculator</h3>
+    <div class="calc">
+      <label>Tokens transferred / traded<input id="cAmount" type="number" value="10000" min="0"></label>
+      <label>Your royalty rate (%)<input id="cRate" type="number" value="2" min="0" max="5" step="0.1"></label>
+      <label>Share of volume on royalty-skipping venues (%)<input id="cSkip" type="number" value="50" min="0" max="100"></label>
+    </div>
+    <div class="result" id="cResult"></div>
+    <p class="hint" style="margin-top:.8rem">Estimate model: marketplace royalty is paid only on the non-skipping share of volume; the Token-2022 fee is withheld on 100% of transfers. Your real skip share depends on where your community trades — adjust it.</p>
+  </div>
+
+  <h2>2. Launch cost</h2>
+  <table>
+    <tr><th>Path</th><th>Cost to launch</th><th>Market included?</th><th>Royalty enforced?</th></tr>
+    <tr><td><strong>RoyaltyMint devnet</strong></td><td>Free (faucet SOL, no real value)</td><td>Yes — bonding-curve pool</td><td>Yes, by the token</td></tr>
+    <tr><td><strong>RoyaltyMint mainnet</strong></td><td>≈0.02–0.05 SOL rent + fees (estimate; exact rent is read from RPC at signing)</td><td>Token live; trading opens after mainnet program deployment</td><td>Yes, by the token</td></tr>
+    <tr><td>Manual mint + separate DEX pool</td><td>Mint rent + pool creation + your own liquidity capital (varies by venue — check the venue)</td><td>Only after you fund a pool</td><td>Only if the mint itself carries a transfer fee</td></tr>
+  </table>
+  <p>Try the whole flow free on devnet first — connect a wallet on the <a href="index.html" style="color:var(--accent);font-weight:800">app</a>, create a token, open its pool and trade. Every number there comes from RPC, not from us.</p>
+</main>
+
+<footer>
+  <p><strong>RoyaltyMint</strong> by alifuru · Nothing here is financial advice.</p>
+  <p>Founder: <a href="https://x.com/CrisyeHet93" target="_blank" rel="noopener">𝕏 @CrisyeHet93</a> · Discord @elcriscuy · <a href="docs.html">Documentation</a> · <a href="whitepaper.html">Whitepaper</a> · <a href="compare.html">Comparison Tool</a></p>
+</footer>
+<script>
+const fmt=(n)=>Number(n).toLocaleString("en-US",{maximumFractionDigits:2});
+function calc(){
+  const amt=Math.max(0,Number(document.getElementById("cAmount").value)||0);
+  const rate=Math.min(5,Math.max(0,Number(document.getElementById("cRate").value)||0));
+  const skip=Math.min(100,Math.max(0,Number(document.getElementById("cSkip").value)||0));
+  const full=amt*rate/100;
+  const marketplace=full*(100-skip)/100;
+  document.getElementById("cResult").innerHTML=
+    `Marketplace royalty (estimate): you receive <strong>${fmt(marketplace)}</strong> tokens — the skipping ${skip}% pays 0.<br>`+
+    `Token-2022 fee (automatic): you receive <strong>${fmt(full)}</strong> tokens — withheld on every transfer.<br>`+
+    `Difference: <strong>+${fmt(full-marketplace)}</strong> tokens to the creator.`;
+}
+["cAmount","cRate","cSkip"].forEach(id=>document.getElementById(id).addEventListener("input",calc));
+calc();
+</script>
+</body>
+</html>

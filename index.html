@@ -30,6 +30,10 @@
   <nav class="nav">
     <a href="#tokens">Tokens</a>
     <a href="#create">Create</a>
+    <a href="#explore">Explore</a>
+    <a href="#agents">AI Agents</a>
+    <a href="docs.html">Documentation</a>
+    <a href="whitepaper.html">Whitepaper</a>
     <a href="#how">How it works</a>
     <a href="#proof">Live proof</a>
   </nav>
@@ -137,6 +141,89 @@
     </div>
   </section>
 
+
+  <section id="explore" class="section">
+    <div class="section-head"><h2>🧩 Explore &amp; Plugins</h2><span class="live-tag">Real RPC data · runs in your browser</span></div>
+    <p class="hint" style="margin-bottom:1rem">Built-in plugins below read live Solana RPC / your connected wallet. No backend, no invented data. Community plugins are links <em>you</em> add — stored only in this browser, never executed by RoyaltyMint.</p>
+    <div class="plugin-grid">
+      <article class="card plugin-card"><h3>💸 Fee calculator</h3><p>Reads the creator fee from the mint on-chain and calculates any transfer.</p>
+        <input id="plugFeeMint" placeholder="Mint address" value="BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59">
+        <div class="trade-row" style="margin-top:.6rem"><input id="plugFeeAmount" type="number" value="100" min="0"><button class="btn" id="plugFeeBtn">Calculate</button></div>
+        <div class="plugin-out" id="plugFeeOut"></div></article>
+      <article class="card plugin-card"><h3>👛 Portfolio viewer</h3><p>Your Token-2022 balances from the connected wallet, read from RPC.</p>
+        <button class="btn btn-primary" id="plugPortfolioBtn">Load my portfolio</button>
+        <div class="plugin-out" id="plugPortfolioOut"></div></article>
+      <article class="card plugin-card"><h3>🔎 Token explorer</h3><p>Look up any mint: supply, decimals, creator fee, pool price.</p>
+        <input id="plugExploreMint" placeholder="Mint address">
+        <button class="btn" id="plugExploreBtn" style="margin-top:.6rem">Explore</button>
+        <div class="plugin-out" id="plugExploreOut"></div></article>
+      <article class="card plugin-card"><h3>📜 Trade history</h3><p>Real bonding-curve trades for a mint, parsed from on-chain program logs.</p>
+        <input id="plugTradesMint" placeholder="Mint address" value="BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59">
+        <button class="btn" id="plugTradesBtn" style="margin-top:.6rem">Load trades</button>
+        <div class="plugin-out" id="plugTradesOut"></div></article>
+      <article class="card plugin-card"><h3>🐋 Top holders</h3><p>Largest token accounts for a mint, straight from RPC.</p>
+        <input id="plugHoldersMint" placeholder="Mint address" value="BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59">
+        <button class="btn" id="plugHoldersBtn" style="margin-top:.6rem">Load holders</button>
+        <div class="plugin-out" id="plugHoldersOut"></div></article>
+      <article class="card plugin-card"><h3>🌐 Community plugins</h3><p>Add your own plugin link. Manifest format:</p>
+        <pre class="code">{
+  "name": "My Plugin",
+  "description": "What it does",
+  "url": "https://your-plugin.example"
+}</pre>
+        <input id="plugName" placeholder="Plugin name" style="margin-top:.6rem">
+        <input id="plugDesc" placeholder="Description" style="margin-top:.6rem">
+        <input id="plugUrl" placeholder="https://…" style="margin-top:.6rem">
+        <button class="btn" id="plugAddBtn" style="margin-top:.6rem">Add plugin (this browser)</button>
+        <div class="plugin-out" id="plugListOut"></div></article>
+    </div>
+  </section>
+
+  <section id="agents" class="section">
+    <div class="section-head"><h2>🤖 AI Agent Connector</h2><span class="live-tag">MCP-ready manifest · unsigned transactions</span></div>
+    <div class="card">
+      <p style="color:var(--muted)">Let your AI agent explore and prepare actions on RoyaltyMint. <strong style="color:var(--text)">Safety model, honestly:</strong> there is no RoyaltyMint backend server and the agent <strong style="color:var(--text)">never holds your private key</strong>. Read tools hit Solana RPC directly. Write tools only <em>prepare unsigned transactions</em> (base64) — final execution always requires <strong style="color:var(--text)">your wallet signature</strong>.</p>
+      <div class="proof-links" style="margin:1rem 0">
+        <a class="btn btn-primary" href="agent-manifest.json" download>⬇ Download agent manifest (JSON)</a>
+        <button class="btn" id="agentKeyBtn">Generate agent key</button>
+        <button class="btn" id="agentKeyRevokeBtn">Revoke key</button>
+      </div>
+      <p class="hint" id="agentKeyStatus">Agent key: not generated. Prepare-actions stay locked until you generate one. The key is stored only as a hash in this browser; revoke anytime.</p>
+      <h3 style="margin:1.2rem 0 .6rem">Tools</h3>
+      <pre class="code">get_token(mint)                 → supply, decimals, creator fee (RPC)
+list_tokens()                   → tokens listed on this page
+get_pool_price(mint)            → bonding-curve price + reserves (RPC)
+get_trade_history(mint)         → real trades from program logs
+prepare_create_token(params)    → unsigned tx (base64) for your wallet
+prepare_buy({mint, sol})        → unsigned tx (base64) for your wallet
+prepare_sell({mint, tokens})    → unsigned tx (base64) for your wallet</pre>
+      <h3 style="margin:1.2rem 0 .6rem">Browser API</h3>
+      <pre class="code">const price = await window.RoyaltyMintAgent.get_pool_price(mint);
+const tx = await window.RoyaltyMintAgent.prepare_buy({
+  mint, sol: 0.05, payer: walletPublicKey, agentKey: "rmk_…"
+});
+// tx.transactionBase64 → deserialize, sign in YOUR wallet, send.</pre>
+      <h3 style="margin:1.2rem 0 .6rem">MCP / client configuration example</h3>
+      <pre class="code">{
+  "mcpServers": {
+    "royalty-mint": {
+      "url": "https://royalty-mint.vercel.app/agent-manifest.json",
+      "transport": "manifest",
+      "note": "Static manifest + browser JS API (window.RoyaltyMintAgent). No backend server; write tools return unsigned transactions for the user's wallet to sign."
+    }
+  }
+}</pre>
+    </div>
+  </section>
+
+
+  <section id="roadmap" class="section">
+    <div class="section-head"><h2>🗺️ Roadmap</h2><span class="live-tag">Honest status: done / in progress / planned</span></div>
+    <div class="card compare"><table>
+      <thead><tr><th>#</th><th>Milestone</th><th>Status</th></tr></thead>
+      <tbody><tr><td>1</td><td>Token-2022 mint + unbypassable fee, devnet/mainnet toggle</td><td><strong>DONE</strong></td></tr><tr><td>2</td><td>Bonding-curve market + real price & candlesticks (devnet)</td><td><strong>DONE</strong></td></tr><tr><td>3</td><td>Explore plugins + AI Agent Connector (no private keys)</td><td><strong>DONE</strong></td></tr><tr><td>4</td><td>Documentation, Whitepaper & Comparison Tool</td><td><strong>DONE</strong></td></tr><tr><td>5</td><td>Community: Discord + Telegram (links coming from the founder)</td><td><strong>PLANNED</strong></td></tr><tr><td>6</td><td>Global listing indexer + IPFS image upload</td><td><strong>PLANNED</strong></td></tr><tr><td>7</td><td>Independent security audit of the market program</td><td><strong>PLANNED</strong></td></tr><tr><td>8</td><td>Mainnet market + liquidity</td><td><strong>PLANNED</strong></td></tr><tr><td>9</td><td>Colosseum Eternal sprint — start by 20 Mar 2027, weekly progress videos</td><td><strong>PLANNED</strong></td></tr></tbody>
+    </table></div>
+  </section>
   <section id="how" class="section">
     <div class="section-head"><h2>💸 How unbypassable royalties work</h2></div>
     <div class="steps">
@@ -175,7 +262,7 @@
 
 <footer>
   <p><strong>RoyaltyMint</strong> by alifuru · Live on Solana <strong>devnet + mainnet</strong> — try free on devnet (no real-world value), launch for real on mainnet (real SOL, permanent). Nothing here is financial advice.</p>
-  <p>Founder: <a href="https://x.com/CrisyeHet93" target="_blank" rel="noopener">𝕏 @CrisyeHet93</a> · Discord @elcriscuy</p>
+  <p>Founder: <a href="https://x.com/CrisyeHet93" target="_blank" rel="noopener">𝕏 @CrisyeHet93</a> · Discord @elcriscuy · <a href="docs.html">Documentation</a> · <a href="whitepaper.html">Whitepaper</a> · <a href="compare.html">Comparison Tool</a></p>
 </footer>
 
 <div class="modal-backdrop" id="modalBackdrop" hidden>

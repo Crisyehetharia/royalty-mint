@@ -119,3 +119,16 @@ img.token-img{object-fit:cover}
 .chart-head span{color:var(--muted);font-size:.82rem;font-weight:700}
 .activity-chart{width:100%;height:180px;display:block}
 .chart-box .hint{margin:.5rem 0 0}
+.trade-box{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1rem;margin-bottom:1rem}
+.trade-tabs{display:flex;gap:.5rem;margin-bottom:.8rem}
+.trade-tab{flex:1;border:1px solid var(--border);background:var(--card);color:var(--muted);font:inherit;font-weight:900;padding:.55rem;border-radius:10px;cursor:pointer}
+.trade-tab.is-buy{background:rgba(34,255,154,.16);color:var(--accent);border-color:var(--accent)}
+.trade-tab.is-sell{background:rgba(255,60,166,.16);color:var(--pink);border-color:var(--pink)}
+.trade-row{display:flex;gap:.6rem}.trade-row input{flex:1}.trade-row .btn{white-space:nowrap}
+.price-line{display:flex;justify-content:space-between;gap:.8rem;flex-wrap:wrap;font-size:.9rem;margin-bottom:.7rem}
+.price-line span{color:var(--muted)}.price-line strong{color:var(--accent)}
+.plugin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem}
+.plugin-card h3{margin-bottom:.4rem}.plugin-card p{color:var(--muted);font-size:.9rem;margin-bottom:.8rem}
+.plugin-out{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:.7rem .9rem;font-size:.85rem;white-space:pre-wrap;word-break:break-all;max-height:220px;overflow:auto;margin-top:.7rem;color:var(--text)}
+.plugin-out:empty{display:none}
+pre.code{background:#05050a;border:1px solid var(--border);border-radius:12px;padding:1rem;overflow:auto;font-size:.8rem;line-height:1.5}

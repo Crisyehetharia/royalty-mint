@@ -1,54 +1,124 @@
-# RoyaltyMint — Creator Token Launchpad (live on devnet + mainnet)
+# RoyaltyMint 👑
 
-**by alifuru** · https://royalty-mint.vercel.app
+**Creator tokens with royalties that can't be bypassed — by alifuru**
 
-Launchpad token kreator di atas **Solana Token-2022**: fee royalti nempel di
-tokennya sendiri (ekstensi `TransferFee`), ditegakkan program token resmi
-Solana — tidak bisa dibypass marketplace mana pun.
+[![Website](https://img.shields.io/badge/Website-royalty--mint.vercel.app-22ff9a)](https://royalty-mint.vercel.app)
+[![Docs](https://img.shields.io/badge/Docs-Technical%20Documentation-blue)](https://royalty-mint.vercel.app/docs.html)
+[![Whitepaper](https://img.shields.io/badge/Whitepaper-Read-purple)](https://royalty-mint.vercel.app/whitepaper.html)
+[![X](https://img.shields.io/badge/X-%40CrisyeHet93-black)](https://x.com/CrisyeHet93)
 
-## Status: LIVE di devnet + mainnet
+---
 
-Saklar jaringan **Devnet | Mainnet** di header, default **Devnet** setiap
-kunjungan: pengguna tanpa SOL asli bisa uji coba gratis di devnet, yang
-siap beralih ke mainnet. Ganti jaringan mengganti RPC, saldo wallet, label,
-link Explorer, dan daftar token (localStorage terpisah per jaringan).
+## 🎯 Overview
 
-- ✅ **Connect Wallet nyata** — Phantom / Solflare, alamat + saldo SOL sesuai
-  jaringan terpilih, disconnect, silent reconnect bila wallet sudah percaya
-  situs ini. Pengguna diingatkan menyamakan jaringan di wallet-nya.
-- ✅ **Create token nyata** di jaringan terpilih — satu transaksi
-  ditandatangani wallet pengguna: mint Token-2022 (`TransferFeeConfig` +
-  `MetadataPointer` + TokenMetadata on-chain: nama, simbol, URI, deskripsi),
-  ATA, dan seluruh supply awal ke wallet pembuat. Mint authority = wallet
-  pembuat.
-- ⚠️ **Mainnet = SOL asli ±0,02–0,05, token permanen** — peringatan biaya +
-  permanen tampil sebelum tanda tangan dan wajib centang konfirmasi eksplisit
-  di UI. Saldo mainnet kurang → diarahkan top-up atau kembali ke devnet.
-- ✅ **Listing jujur** — mint genesis devnet
-  `BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59` (hanya tampil di devnet) +
-  token yang dibuat dari browser ini per jaringan; supply & fee dibaca live
-  dari RPC jaringan terpilih. Belum ada indexer/backend global.
-- ⏳ Berikutnya: upload gambar IPFS/Arweave, indexer listing global,
-  liquidity pool DEX, harvest fee dari UI.
+RoyaltyMint is a creator-token launchpad on Solana. Every token is a **Token-2022** mint whose transfer fee lives inside the token itself, enforced by Solana's official token program — so the creator royalty is withheld on **every** transfer and cannot be skipped by choosing a different venue. Tokens trade on RoyaltyMint's own bonding-curve market (devnet today), with real prices and candlesticks built from on-chain trade logs.
 
-Butuh SOL devnet gratis: https://faucet.solana.com
+### Key Features
 
-## Struktur
+- **👑 Unbypassable royalties** — Token-2022 `TransferFee` extension; the creator sets 0–5% and is the fee authority
+- **🏊 Bonding-curve market** — our own Solana program; pool per token, price moves with every real trade
+- **📈 Real price candlesticks** — built from on-chain program logs via RPC, never invented data
+- **🔀 Devnet / Mainnet toggle** — try everything free on devnet; launch for real on mainnet with explicit confirmation
+- **🧩 Explore plugins** — fee calculator, portfolio viewer, token explorer, trade history, top holders (live RPC)
+- **🤖 AI Agent Connector** — manifest + browser API; agents prepare unsigned transactions, your wallet signs. No private keys, ever
 
-```
-index.html      # halaman + importmap CDN (versi terpin)
-css/style.css   # tema gelap neon
-js/app.js       # wallet, listing on-chain, create mint (ES module)
-js/data.js      # catatan listing (tanpa data demo)
-vercel.json     # konfigurasi deploy statis
-```
+### How It Works
 
-Library via CDN ESM terpin: `@solana/web3.js@1.98.0`,
-`@solana/spl-token@0.4.9`, `@solana/spl-token-metadata@0.1.6` (esm.sh).
-Tanpa backend, tanpa kunci rahasia — semua transaksi ditandatangani
-wallet pengguna.
+1. Creator connects a wallet (Phantom/Solflare) and launches a token in one signed transaction — mint, metadata, full supply
+2. Creator opens a bonding-curve pool by depositing tokens + SOL
+3. Anyone buys/sells against the curve; the creator fee is withheld by Token-2022 on every trade and every transfer
+4. Creator harvests the withheld fees and withdraws them
 
-## Deploy
+Verified genesis proof (devnet): mint `BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59`, 1% fee — minted 1,000, transferred 100, receiver got 99, fee harvested back.
 
-Repo `Crisyehetharia/royalty-mint` terhubung ke Vercel (tim alifuru);
-push ke `main` = auto-deploy. Preset Other, tanpa build command.
+---
+
+## 📚 Documentation
+
+- **[Technical Docs](https://royalty-mint.vercel.app/docs.html)** — architecture, market program instructions, agent + plugin manifests
+- **[Whitepaper](https://royalty-mint.vercel.app/whitepaper.html)** — deep dive into the unbypassable-royalty mechanism
+- **[Website](https://royalty-mint.vercel.app)** — product overview, live tokens, launch & trading
+- **[Comparison Tool](https://royalty-mint.vercel.app/compare.html)** — marketplace royalty (bypassable, can be 0%) vs Token-2022 fee (automatic), plus launch costs
+
+---
+
+## 🏗️ Architecture
+
+### Core
+
+- **Web app** — static HTML/CSS/JS, talks directly to Solana RPC and the user's wallet. No backend, no custody
+- **Token** — Token-2022 mint with `TransferFee` + `MetadataPointer`/`TokenMetadata`, 6 decimals
+- **Market program** — native Rust bonding-curve AMM on devnet: `EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9` (source in `program/`)
+
+### Tools
+
+- **AI Agent Connector** — [`agent-manifest.json`](agent-manifest.json) + `window.RoyaltyMintAgent` browser API
+- **Plugins** — built-in RPC plugins + community plugin manifest (`name`, `description`, `url`), stored in the user's browser
+
+---
+
+## 🛣️ Roadmap
+
+| # | Milestone | Status |
+|---|-----------|--------|
+| 1 | Token-2022 mint + unbypassable fee, devnet/mainnet toggle | ✅ Done |
+| 2 | Bonding-curve market + real price & candlesticks (devnet) | ✅ Done |
+| 3 | Explore plugins + AI Agent Connector | ✅ Done |
+| 4 | Documentation, Whitepaper & Comparison Tool | ✅ Done |
+| 5 | Community: Discord + Telegram (links coming from the founder) | 📋 Planned |
+| 6 | Global listing indexer + IPFS image upload | 📋 Planned |
+| 7 | Independent security audit of the market program | 📋 Planned |
+| 8 | Mainnet market + liquidity | 📋 Planned |
+| 9 | Colosseum Eternal sprint — start by 20 Mar 2027, weekly progress videos | 📋 Planned |
+
+---
+
+## 👥 Community
+
+- **X** — [@CrisyeHet93](https://x.com/CrisyeHet93) (founder)
+- **Discord** — @elcriscuy (community server link coming)
+- **Telegram** — link coming from the founder
+
+---
+
+## 🤝 Contributing
+
+Issues and pull requests are welcome. Please keep the project's core rule intact: **real data only** — no invented prices, volumes, users or claims, in code or docs. Anything not yet shipped must be labelled as planned.
+
+### For Developers
+
+- Read the [technical documentation](https://royalty-mint.vercel.app/docs.html)
+- Integrate via the [agent manifest](agent-manifest.json) or `window.RoyaltyMintAgent`
+- Build a community plugin with the documented manifest format
+
+---
+
+## 🔐 Security
+
+- The market program is **unaudited** and runs on devnet first; an independent audit is planned before mainnet value flows through it
+- RoyaltyMint never holds private keys or user funds; every transaction is signed by the user's own wallet
+- AI agents only prepare **unsigned** transactions, gated by a locally generated, revocable agent key
+- Found a vulnerability? Contact the founder on X [@CrisyeHet93](https://x.com/CrisyeHet93) or Discord @elcriscuy
+
+---
+
+## 📄 License
+
+MIT — see the repository. Token launches and trades are your own responsibility; nothing here is financial advice.
+
+---
+
+## 🌐 Links
+
+- **Website**: [royalty-mint.vercel.app](https://royalty-mint.vercel.app)
+- **Docs**: [royalty-mint.vercel.app/docs.html](https://royalty-mint.vercel.app/docs.html)
+- **Whitepaper**: [royalty-mint.vercel.app/whitepaper.html](https://royalty-mint.vercel.app/whitepaper.html)
+- **Comparison Tool**: [royalty-mint.vercel.app/compare.html](https://royalty-mint.vercel.app/compare.html)
+- **X**: [@CrisyeHet93](https://x.com/CrisyeHet93)
+- **Discord**: @elcriscuy
+
+---
+
+**Royalties that can't be bypassed** 👑
+
+Made by **alifuru**

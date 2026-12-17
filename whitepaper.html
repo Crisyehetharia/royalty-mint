@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RoyaltyMint Whitepaper — Creator Tokens with Unbypassable Royalties</title>
+<meta name="description" content="RoyaltyMint whitepaper: Token-2022 transfer-fee creator tokens, bonding-curve market, plugins and an AI agent connector that never holds private keys. By alifuru.">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
+<style>
+.wp{max-width:820px;margin:0 auto;padding:2.5rem 5vw 4rem}
+.wp h1{font-size:clamp(2rem,5vw,3rem);line-height:1.1;letter-spacing:-.03em;margin:.6rem 0 1rem}
+.wp h2{font-size:1.45rem;margin:2.2rem 0 .7rem;color:var(--accent)}
+.wp h3{font-size:1.1rem;margin:1.4rem 0 .5rem}
+.wp p,.wp li{color:var(--muted);margin-bottom:.7rem}
+.wp strong{color:var(--text)}
+.wp ul{padding-left:1.3rem}
+.wp .tag{display:inline-block;background:rgba(34,255,154,.12);color:var(--accent);border:1px solid rgba(34,255,154,.45);padding:.2rem .7rem;border-radius:999px;font-size:.78rem;font-weight:800}
+.wp .plan{color:var(--pink);font-weight:800}
+.wp table{width:100%;border-collapse:collapse;margin:1rem 0}
+.wp th,.wp td{padding:.6rem .8rem;border-bottom:1px solid var(--border);text-align:left;color:var(--muted)}
+.wp th{color:var(--accent)}
+.wp code{color:var(--accent);word-break:break-all}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="index.html"><span class="logo-mark">👑</span> Royalty<span class="logo-accent">Mint</span></a>
+  <nav class="nav">
+    <a href="index.html#tokens">Tokens</a>
+    <a href="index.html#create">Create</a>
+    <a href="index.html#explore">Explore</a>
+    <a href="index.html#agents">AI Agents</a>
+    <a href="whitepaper.html">Whitepaper</a>
+  </nav>
+  <a class="btn btn-primary" href="index.html">Open app</a>
+</header>
+
+<main class="wp">
+  <span class="tag">WHITEPAPER · v1.0 · December 2026</span>
+  <h1>RoyaltyMint: creator tokens with royalties that can't be bypassed</h1>
+  <p><strong>By alifuru.</strong> Founder: <a href="https://x.com/CrisyeHet93" target="_blank" rel="noopener" style="color:var(--accent);font-weight:800">𝕏 @CrisyeHet93</a> · Discord @elcriscuy. This document describes what is actually built and live today, and labels everything else as a plan. Numbers are only stated where they were verified on-chain.</p>
+
+  <h2>1. The problem: royalties that can be skipped</h2>
+  <p>Creator royalties on marketplaces are a promise, not a rule. Each marketplace decides whether to honor them, traders can route around them by using a different venue, and wallet-to-wallet transfers pay nothing at all. The creator — the person whose work gives the token value — is the only party who cannot enforce their own fee.</p>
+  <p>At the same time, launching a community token with a real market usually means assembling a mint, metadata, a liquidity pool and a trading interface from separate tools, and hoping each piece keeps working together.</p>
+
+  <h2>2. The solution: the fee lives inside the token</h2>
+  <p>RoyaltyMint creates <strong>Token-2022</strong> mints with Solana's official <strong>TransferFee</strong> extension. The creator sets the fee (0–5% in the launch interface) and is the fee authority. From then on, Solana's token program itself withholds the fee on <strong>every</strong> transfer — DEX trade, bonding-curve trade, or plain wallet-to-wallet move. There is no venue that can choose to skip it, because the rule is part of the token.</p>
+  <ul>
+    <li><strong>Enforced by the token program</strong>, not by RoyaltyMint or any marketplace.</li>
+    <li><strong>Withheld automatically</strong> in the recipient's account; the creator harvests and withdraws on their own schedule.</li>
+    <li><strong>Metadata on-chain</strong> via the TokenMetadata extension: name, symbol, description and URI live in the mint account.</li>
+  </ul>
+  <p>Verified proof: our genesis devnet mint <code>BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59</code> carries a 1% transfer fee. We minted 1,000 tokens, transferred 100, the receiver got 99, and the 1-token fee was harvested back — finalized transactions, readable by anyone on Solana Explorer.</p>
+
+  <h2>3. Architecture — what is live today</h2>
+  <h3>3.1 Token launch (devnet + mainnet)</h3>
+  <p>The web app connects to the user's own wallet (Phantom/Solflare) and creates the mint, metadata, associated token account and full supply in <strong>one transaction signed by the user</strong>. A network toggle sits in the header: <strong>Devnet</strong> (default, free trial with faucet SOL, no real-world value) and <strong>Mainnet</strong> (real SOL, permanent tokens, explicit confirmation required before signing). RoyaltyMint never holds user funds or keys.</p>
+  <h3>3.2 Bonding-curve market (devnet)</h3>
+  <p>RoyaltyMint Market is our own Solana program, deployed on devnet at <code>EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9</code>. Each token can open one pool: a program-derived vault holds the token reserve, the pool account holds real SOL, and price follows a constant-product curve with virtual SOL reserves — the same family of curve used by modern launchpads:</p>
+  <ul>
+    <li>Buy: <code>tokens_out = token_reserve × sol_in / (virtual_sol + sol_reserve + sol_in)</code></li>
+    <li>Sell: <code>sol_out = (virtual_sol + sol_reserve) × tokens_received / (token_reserve + tokens_received)</code></li>
+  </ul>
+  <p>Every trade moves tokens through Token-2022 <em>TransferChecked</em>, so the creator fee is withheld on buys and sells alike — the royalty works inside our own market too. Slippage guards are enforced on-chain. Each trade emits a program log with the resulting price, and the app builds <strong>price candlesticks from those real on-chain logs</strong> — no invented prices, ever. Market cap shown in the app is pool price × on-chain supply.</p>
+  <p>Mainnet trading is <strong>not open yet</strong>: the program runs on devnet first, and will be deployed to mainnet only after devnet trading is proven and the founder decides. The app says so plainly instead of pretending otherwise.</p>
+  <h3>3.3 Explore &amp; plugins</h3>
+  <p>Built-in plugins run entirely in the browser against live RPC and the connected wallet: a fee calculator reading the fee from the mint, a portfolio viewer, a token explorer, pool trade history, and top holders. Users can also add community plugin links with a simple documented manifest (<code>name</code>, <code>description</code>, <code>url</code>); they are stored only in the user's browser and are never executed by RoyaltyMint.</p>
+  <h3>3.4 AI Agent Connector</h3>
+  <p>Users can let their own AI agent explore and prepare actions. The connector is a static manifest (<code>agent-manifest.json</code>) plus a browser API, <code>window.RoyaltyMintAgent</code>, with tools to read tokens, pool prices and trade history, and to <em>prepare</em> create/buy/sell transactions. There is <strong>no backend server</strong> and the agent <strong>never holds a private key</strong>: write tools return unsigned transactions, and final execution always requires the user's wallet signature. Prepare-actions are locked behind a locally generated agent key (only its hash is stored in the browser) that the user can revoke at any time.</p>
+
+  <h2>4. Business model</h2>
+  <p>Honest status: RoyaltyMint has no revenue yet and no token of its own. The following are <span class="plan">plans</span>, not current income:</p>
+  <table>
+    <tr><th>Stream</th><th>How it would work</th><th>Status</th></tr>
+    <tr><td>Token creation fee</td><td>Small flat SOL fee per launch</td><td class="plan">Planned</td></tr>
+    <tr><td>Transfer-fee share</td><td>Small share of the creator fee, agreed transparently at launch</td><td class="plan">Planned</td></tr>
+    <tr><td>Premium creator tools</td><td>Custom creator pages, analytics, verified badges</td><td class="plan">Planned</td></tr>
+  </table>
+  <p>The creator's royalty itself is never the platform's money: 100% of the transfer fee belongs to the creator unless a future, explicit revenue-share is chosen at launch time.</p>
+
+  <h2>5. Roadmap</h2><table><tr><th>#</th><th>Milestone</th><th>Status</th></tr><tr><td>1</td><td>Token-2022 mint + unbypassable fee, devnet/mainnet toggle</td><td><strong>DONE</strong></td></tr><tr><td>2</td><td>Bonding-curve market + real price & candlesticks (devnet)</td><td><strong>DONE</strong></td></tr><tr><td>3</td><td>Explore plugins + AI Agent Connector (no private keys)</td><td><strong>DONE</strong></td></tr><tr><td>4</td><td>Documentation, Whitepaper & Comparison Tool</td><td><strong>DONE</strong></td></tr><tr><td>5</td><td>Community: Discord + Telegram (links coming from the founder)</td><td><strong>PLANNED</strong></td></tr><tr><td>6</td><td>Global listing indexer + IPFS image upload</td><td><strong>PLANNED</strong></td></tr><tr><td>7</td><td>Independent security audit of the market program</td><td><strong>PLANNED</strong></td></tr><tr><td>8</td><td>Mainnet market + liquidity</td><td><strong>PLANNED</strong></td></tr><tr><td>9</td><td>Colosseum Eternal sprint — start by 20 Mar 2027, weekly progress videos</td><td><strong>PLANNED</strong></td></tr></table><p>Status labels are honest as of this version: DONE means live and verifiable, IN PROGRESS means being built now, PLANNED means not started or not shipped.</p><h2>6. Risks &amp; disclaimer</h2>
+  <ul>
+    <li><strong>Not financial advice.</strong> Nothing on RoyaltyMint or in this document is a recommendation to buy, sell or create any token.</li>
+    <li><strong>Tokens are risky.</strong> Creator tokens can lose all value; bonding-curve prices move with every trade and liquidity can be thin or one-sided.</li>
+    <li><strong>Unaudited software.</strong> The market program and web app have not been independently audited. Devnet exists so everything can be tested without real money first.</li>
+    <li><strong>Permanence.</strong> Mainnet mints, fees and supplies are permanent and cannot be deleted or undone. Mainnet actions spend real SOL.</li>
+    <li><strong>Your keys, your responsibility.</strong> RoyaltyMint never holds private keys or funds; every transaction is signed by the user's own wallet. Verify what you sign.</li>
+    <li><strong>No promises.</strong> No airdrop, yield or profit is promised by RoyaltyMint. Plans in this document may change or never ship.</li>
+  </ul>
+
+  <p style="margin-top:2.5rem"><a class="btn btn-primary" href="index.html">← Back to RoyaltyMint</a></p>
+</main>
+
+<footer>
+  <p><strong>RoyaltyMint</strong> by alifuru · Live on Solana <strong>devnet + mainnet</strong> — try free on devnet (no real-world value), launch for real on mainnet (real SOL, permanent). Nothing here is financial advice.</p>
+  <p>Founder: <a href="https://x.com/CrisyeHet93" target="_blank" rel="noopener">𝕏 @CrisyeHet93</a> · Discord @elcriscuy · <a href="whitepaper.html">Whitepaper</a></p>
+</footer>
+</body>
+</html>

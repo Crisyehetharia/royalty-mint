@@ -3,7 +3,7 @@
 // Mainnet = real SOL, permanent tokens, explicit confirmation required.
 // No backend, no secrets: the user's wallet signs everything.
 import {
-  Connection, Keypair, PublicKey, SystemProgram, Transaction, LAMPORTS_PER_SOL,
+  Connection, Keypair, PublicKey, SystemProgram, Transaction, TransactionInstruction, LAMPORTS_PER_SOL,
 } from "@solana/web3.js";
 import {
   TOKEN_2022_PROGRAM_ID, ExtensionType, TYPE_SIZE, LENGTH_SIZE, getMintLen,
@@ -40,6 +40,9 @@ const net = () => NETWORKS[networkKey];
 const explorerAddress = (mint) => `https://explorer.solana.com/address/${mint}${net().explorerSuffix}`;
 const explorerTx = (sig) => `https://explorer.solana.com/tx/${sig}${net().explorerSuffix}`;
 const GENESIS_MINT = "BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59"; // devnet only
+// RoyaltyMint Market bonding-curve program (our own program, devnet).
+// Mainnet trading stays disabled until the program is deployed there.
+const MARKET_PROGRAM_ID = "EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9";
 const DECIMALS = 6;
 
 const $ = (id) => document.getElementById(id);
@@ -176,6 +179,11 @@ async function enrichOnChain(t, conn = connection) {
       const meta = await getTokenMetadata(conn, mintPk, "confirmed", TOKEN_2022_PROGRAM_ID).catch(() => null);
       if (meta?.name) { t.name = meta.name; t.symbol = meta.symbol || t.symbol; }
     }
+    if (!net().isMainnet) {
+      const pool = await fetchPool(t.mint, conn).catch(() => null);
+      t.price = pool ? pool.price : null;
+      t.pool = pool;
+    }
   } catch { /* RPC hiccup — card shows what we have */ }
   return t;
 }
@@ -203,6 +211,7 @@ function cardHTML(t) {
       <span>Creator fee</span><strong><span class="fee-pill">${t.fee == null ? "…" : t.fee.toFixed(1) + "%"}</span></strong>
       <span>Supply (on-chain)</span><strong>${t.supply == null ? "…" : fmt(Math.round(t.supply))}</strong>
       <span>Mint</span><strong>${short(t.mint)}</strong>
+      <span>Pool price</span><strong>${t.price == null ? (net().isMainnet ? "mainnet soon" : "no pool yet") : t.price.toExponential(3) + " SOL"}</strong>
     </div>
   </article>`;
 }
@@ -246,15 +255,16 @@ function openModal(t) {
       <li><span>Mint</span><strong style="word-break:break-all">${esc(t.mint)}</strong></li>
     </ul>
     <div class="chart-box">
-      <div class="chart-head"><strong>📊 On-chain transfer activity</strong><span id="chartStatus">Loading from RPC…</span></div>
-      <canvas id="activityChart" class="activity-chart" width="440" height="180" aria-label="Candlestick chart of on-chain transfer activity"></canvas>
-      <p class="hint">Candles show transfer volume per interval (open = first transfer, close = last, wicks = min–max). This is activity, <strong>not price</strong> — no liquidity pool or market price exists yet.</p>
+      <div class="chart-head"><strong id="chartTitle">📈 Price (bonding curve)</strong><span id="chartStatus">Loading from RPC…</span></div>
+      <canvas id="activityChart" class="activity-chart" width="440" height="180" aria-label="Price candlestick chart from real pool trades"></canvas>
+      <p class="hint" id="chartHint">Candles are built from real RoyaltyMint Market trades parsed from on-chain program logs.</p>
     </div>
+    <div class="trade-box" id="tradeBox"><p class="hint">Loading market…</p></div>
     <a class="btn btn-primary btn-block" style="text-align:center" target="_blank" rel="noopener"
        href="${esc(explorerAddress(t.mint))}">View on Solana Explorer ↗</a>
-    <p class="hint center" style="margin-top:.6rem">Trading needs a DEX liquidity pool — coming next. ${net().isMainnet ? "Mainnet token — real, permanent." : "Devnet token, no real value."}</p>`;
+    <p class="hint center" style="margin-top:.6rem">${net().isMainnet ? "Mainnet token — real, permanent. Trading opens after the market program is deployed to mainnet." : "Devnet token, no real value. Trade it on the bonding curve above."}</p>`;
   $("modalBackdrop").hidden = false;
-  loadActivityChart(t);
+  loadMarket(t);
 }
 function closeModal() { $("modalBackdrop").hidden = true; }
 
@@ -315,7 +325,7 @@ function toCandles(events) {
     volume: amounts.reduce((s, a) => s + a, 0),
   }));
 }
-function drawCandles(candles) {
+function drawCandles(candles, fmtFn = (v) => fmt(Math.round(v))) {
   const canvas = $("activityChart");
   if (!canvas) return;
   const dpr = window.devicePixelRatio || 1;
@@ -338,7 +348,7 @@ function drawCandles(candles) {
   for (let i = 0; i <= 3; i++) {
     const v = (max / 1.1) * (i / 3), yy = y(v);
     ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke();
-    ctx.fillText(fmt(Math.round(v)), W - padR + 6, yy + 4);
+    ctx.fillText(fmtFn(v), W - padR + 6, yy + 4);
   }
   const slot = (W - padL - padR) / candles.length;
   const bodyW = Math.max(3, Math.min(18, slot * 0.6));
@@ -604,3 +614,481 @@ $("copyMint").addEventListener("click", async () => {
     toast("Copy failed — select the address manually");
   }
 });
+
+/* ---------- RoyaltyMint Market: bonding-curve pool (devnet program) ---------- */
+const marketProgram = () => new PublicKey(MARKET_PROGRAM_ID);
+function seedBytes(str) { return new TextEncoder().encode(str); }
+function poolPdasSafe(mintStr) {
+  const mint = new PublicKey(mintStr);
+  const [pool] = PublicKey.findProgramAddressSync([seedBytes("pool"), mint.toBytes()], marketProgram());
+  const [vault] = PublicKey.findProgramAddressSync([seedBytes("vault"), mint.toBytes()], marketProgram());
+  return { mint, pool, vault };
+}
+function u64le(n) {
+  const b = new Uint8Array(8); let v = BigInt(n);
+  for (let i = 0; i < 8; i++) { b[i] = Number(v & 255n); v >>= 8n; }
+  return b;
+}
+function readU64le(data, off) {
+  let v = 0n;
+  for (let i = 7; i >= 0; i--) v = (v << 8n) | BigInt(data[off + i]);
+  return v;
+}
+async function fetchPool(mintStr, conn = connection) {
+  const { pool, vault } = poolPdasSafe(mintStr);
+  const info = await conn.getAccountInfo(pool);
+  if (!info || info.data.length < 128) return null;
+  const d = info.data;
+  if (new TextDecoder().decode(d.slice(0, 8)) !== "RMPOOL01") return null;
+  const solReserve = Number(readU64le(d, 72)) / LAMPORTS_PER_SOL;
+  const decimals = d[96];
+  const tokenReserve = Number(readU64le(d, 80)) / 10 ** decimals;
+  const virtualSol = Number(readU64le(d, 88)) / LAMPORTS_PER_SOL;
+  const price = tokenReserve > 0 ? (virtualSol + solReserve) / tokenReserve : 0;
+  return { pool: pool.toBase58(), vault: vault.toBase58(), solReserve, tokenReserve, virtualSol, decimals, price };
+}
+async function fetchTrades(mintStr, conn = connection, limit = 50) {
+  const { pool } = poolPdasSafe(mintStr);
+  const sigs = await conn.getSignaturesForAddress(pool, { limit });
+  const ok = sigs.filter((x) => !x.err && x.blockTime);
+  const txs = await Promise.all(ok.map((x) =>
+    conn.getTransaction(x.signature, { maxSupportedTransactionVersion: 0 }).catch(() => null)));
+  const trades = [];
+  txs.forEach((tx, i) => {
+    for (const line of tx?.meta?.logMessages || []) {
+      const m = line.match(/RM_TRADE side=(buy|sell) mint=\S+ sol=(\d+) tokens=(\d+) price_e6=(\d+)/);
+      if (m) trades.push({
+        side: m[1], sol: Number(m[2]) / LAMPORTS_PER_SOL,
+        tokens: Number(m[3]), price: Number(m[4]) / 1e6 / LAMPORTS_PER_SOL,
+        time: ok[i].blockTime, signature: ok[i].signature,
+      });
+    }
+  });
+  return trades.sort((a, b) => a.time - b.time);
+}
+const fmtPrice = (v) => v >= 0.001 ? v.toFixed(6) : v.toExponential(2);
+
+let tradeSide = "buy";
+async function loadMarket(t) {
+  const box = $("tradeBox"); if (!box) return;
+  if (net().isMainnet) {
+    box.innerHTML = `<p class="hint">⚠️ Mainnet trading is not open yet — the RoyaltyMint Market program is live on <strong>devnet</strong> first. It will be deployed to mainnet only after devnet trading is proven and the founder decides. Switch to Devnet above to trade now.</p>`;
+    if ($("chartStatus")) $("chartStatus").textContent = "No mainnet pool yet";
+    drawCandles([]);
+    return;
+  }
+  try {
+    const pool = await fetchPool(t.mint);
+    t.pool = pool; t.price = pool?.price ?? null;
+    if (!pool) {
+      box.innerHTML = `
+        <strong>🏊 No liquidity pool yet for $${esc(t.symbol)}</strong>
+        <p class="hint" style="margin:.5rem 0">Create the bonding-curve pool: deposit tokens + a little devnet SOL. Price starts on the curve and moves with every real trade. Creator transfer fee still applies to every trade.</p>
+        <div class="trade-row"><input id="poolTokens" type="number" placeholder="Tokens to deposit" min="1"><input id="poolSol" type="number" placeholder="SOL (e.g. 0.1)" min="0" step="0.01"></div>
+        <button class="btn btn-primary btn-block" id="createPoolBtn" style="margin-top:.7rem">Create pool on devnet</button>
+        <p class="hint center" id="tradeStatus"></p>`;
+      $("createPoolBtn").addEventListener("click", () => createPool(t));
+      if ($("chartStatus")) $("chartStatus").textContent = "No pool — no price yet";
+      if ($("chartHint")) $("chartHint").textContent = "Create the pool below; price candles appear after real trades. Nothing is invented here.";
+      drawCandles([]);
+      return;
+    }
+    const mcap = t.supply ? pool.price * t.supply : null;
+    box.innerHTML = `
+      <div class="price-line"><span>Price</span><strong>${fmtPrice(pool.price)} SOL</strong>
+      <span>Market cap</span><strong>${mcap == null ? "…" : mcap.toFixed(4) + " SOL"}</strong></div>
+      <div class="price-line"><span>Pool SOL</span><strong>${pool.solReserve.toFixed(4)}</strong>
+      <span>Pool tokens</span><strong>${fmt(Math.round(pool.tokenReserve))}</strong></div>
+      <div class="trade-tabs">
+        <button class="trade-tab is-buy" id="tabBuy">Buy</button>
+        <button class="trade-tab" id="tabSell">Sell</button>
+      </div>
+      <div class="trade-row">
+        <input id="tradeAmount" type="number" min="0" step="any" placeholder="SOL amount">
+        <button class="btn btn-primary" id="tradeBtn">Buy $${esc(t.symbol)}</button>
+      </div>
+      <p class="hint" id="tradeQuote">Quote reads the on-chain curve. Creator fee ${t.fee == null ? "" : t.fee.toFixed(1) + "%"} is withheld by Token-2022 on every trade.</p>
+      <p class="hint center" id="tradeStatus"></p>`;
+    const setSide = (side) => {
+      tradeSide = side;
+      $("tabBuy").className = "trade-tab" + (side === "buy" ? " is-buy" : "");
+      $("tabSell").className = "trade-tab" + (side === "sell" ? " is-sell" : "");
+      $("tradeAmount").placeholder = side === "buy" ? "SOL amount" : `$${t.symbol} amount`;
+      $("tradeBtn").textContent = (side === "buy" ? "Buy $" : "Sell $") + t.symbol;
+      updateQuote(t, pool);
+    };
+    $("tabBuy").addEventListener("click", () => setSide("buy"));
+    $("tabSell").addEventListener("click", () => setSide("sell"));
+    $("tradeAmount").addEventListener("input", () => updateQuote(t, pool));
+    $("tradeBtn").addEventListener("click", () => executeTrade(t));
+    // Price candles from real trades.
+    const trades = await fetchTrades(t.mint);
+    if ($("chartStatus")) $("chartStatus").textContent = trades.length
+      ? `${trades.length} real trade${trades.length === 1 ? "" : "s"} · last ${fmtPrice(trades[trades.length - 1].price)} SOL`
+      : "Pool live — no trades yet, be the first";
+    drawCandles(toCandles(trades.map((x) => ({ time: x.time, amount: x.price }))), fmtPrice);
+  } catch (e) {
+    box.innerHTML = `<p class="hint">Market could not load from RPC: ${esc(e?.message || e)}</p>`;
+  }
+}
+function quoteBuy(pool, solIn) {
+  const x = pool.virtualSol + pool.solReserve;
+  return pool.tokenReserve * solIn / (x + solIn);
+}
+function quoteSell(pool, tokensIn) {
+  const x = pool.virtualSol + pool.solReserve;
+  return x * tokensIn / (pool.tokenReserve + tokensIn);
+}
+function updateQuote(t, pool) {
+  const amt = Number($("tradeAmount")?.value) || 0;
+  const q = $("tradeQuote"); if (!q) return;
+  if (amt <= 0) { q.textContent = `Creator fee ${t.fee == null ? "" : t.fee.toFixed(1) + "%"} is withheld by Token-2022 on every trade.`; return; }
+  q.innerHTML = tradeSide === "buy"
+    ? `You receive ≈ <strong>${fmt(Math.round(quoteBuy(pool, amt)))}</strong> $${esc(t.symbol)} before the creator fee is withheld.`
+    : `You receive ≈ <strong>${quoteSell(pool, amt).toFixed(6)} SOL</strong> (curve prices the amount that arrives after the creator fee).`;
+}
+async function ensureWallet() {
+  if (wallet) return wallet;
+  return connectWallet();
+}
+async function signAndSend(tx, statusEl) {
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+  tx.recentBlockhash = blockhash;
+  tx.feePayer = wallet.publicKey;
+  if (statusEl) statusEl.textContent = "Approve in your wallet…";
+  const signed = await wallet.provider.signTransaction(tx);
+  const sig = await connection.sendRawTransaction(signed.serialize());
+  if (statusEl) statusEl.textContent = "Confirming on devnet…";
+  await pollConfirm(sig, lastValidBlockHeight, connection);
+  return sig;
+}
+async function createPool(t) {
+  const status = $("tradeStatus");
+  try {
+    if (!(await ensureWallet())) return;
+    const tokens = Number($("poolTokens").value) || 0;
+    const sol = Number($("poolSol").value) || 0;
+    if (tokens < 1) { status.textContent = "Enter how many tokens to deposit."; return; }
+    const dec = t.decimals ?? DECIMALS;
+    const { mint, pool, vault } = poolPdasSafe(t.mint);
+    const ata = getAssociatedTokenAddressSync(mint, wallet.publicKey, false, TOKEN_2022_PROGRAM_ID);
+    const data = new Uint8Array(25); data[0] = 0;
+    data.set(u64le(BigInt(Math.round(tokens * 10 ** dec))), 1);
+    data.set(u64le(BigInt(Math.round(sol * LAMPORTS_PER_SOL))), 9);
+    data.set(u64le(BigInt(Math.round(0.5 * LAMPORTS_PER_SOL))), 17);
+    const tx = new Transaction().add(new TransactionInstruction({
+      programId: marketProgram(),
+      keys: [
+        { pubkey: wallet.publicKey, isSigner: true, isWritable: true },
+        { pubkey: mint, isSigner: false, isWritable: false },
+        { pubkey: pool, isSigner: false, isWritable: true },
+        { pubkey: vault, isSigner: false, isWritable: true },
+        { pubkey: ata, isSigner: false, isWritable: true },
+        { pubkey: TOKEN_2022_PROGRAM_ID, isSigner: false, isWritable: false },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+      ],
+      data,
+    }));
+    const sig = await signAndSend(tx, status);
+    status.innerHTML = `Pool created 🎉 <a target="_blank" rel="noopener" href="${explorerTx(sig)}" style="color:var(--accent);font-weight:800">Transaction ↗</a>`;
+    toast("Pool live — trading open 🏊");
+    await loadMarket(t); refreshBalance();
+  } catch (e) {
+    status.textContent = "Failed: " + (e?.message || e);
+  }
+}
+async function executeTrade(t) {
+  const status = $("tradeStatus");
+  try {
+    if (!(await ensureWallet())) return;
+    const amt = Number($("tradeAmount").value) || 0;
+    if (amt <= 0) { status.textContent = "Enter an amount first."; return; }
+    const pool = await fetchPool(t.mint);
+    if (!pool) { status.textContent = "Pool not found — refresh."; return; }
+    const dec = pool.decimals;
+    const { mint, pool: poolPk, vault } = poolPdasSafe(t.mint);
+    const ata = getAssociatedTokenAddressSync(mint, wallet.publicKey, false, TOKEN_2022_PROGRAM_ID);
+    const tx = new Transaction();
+    const ataInfo = await connection.getAccountInfo(ata);
+    if (!ataInfo) tx.add(createAssociatedTokenAccountInstruction(wallet.publicKey, ata, wallet.publicKey, mint, TOKEN_2022_PROGRAM_ID));
+    const data = new Uint8Array(17);
+    if (tradeSide === "buy") {
+      const expected = quoteBuy(pool, amt);
+      data[0] = 1;
+      data.set(u64le(BigInt(Math.round(amt * LAMPORTS_PER_SOL))), 1);
+      data.set(u64le(BigInt(Math.floor(expected * 0.95 * 10 ** dec))), 9); // 5% slippage guard
+      tx.add(new TransactionInstruction({
+        programId: marketProgram(),
+        keys: [
+          { pubkey: wallet.publicKey, isSigner: true, isWritable: true },
+          { pubkey: mint, isSigner: false, isWritable: false },
+          { pubkey: poolPk, isSigner: false, isWritable: true },
+          { pubkey: vault, isSigner: false, isWritable: true },
+          { pubkey: ata, isSigner: false, isWritable: true },
+          { pubkey: TOKEN_2022_PROGRAM_ID, isSigner: false, isWritable: false },
+          { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+        ], data,
+      }));
+    } else {
+      const expectedSol = quoteSell(pool, amt);
+      data[0] = 2;
+      data.set(u64le(BigInt(Math.round(amt * 10 ** dec))), 1);
+      data.set(u64le(BigInt(Math.floor(expectedSol * 0.95 * LAMPORTS_PER_SOL))), 9);
+      tx.add(new TransactionInstruction({
+        programId: marketProgram(),
+        keys: [
+          { pubkey: wallet.publicKey, isSigner: true, isWritable: true },
+          { pubkey: mint, isSigner: false, isWritable: false },
+          { pubkey: poolPk, isSigner: false, isWritable: true },
+          { pubkey: vault, isSigner: false, isWritable: true },
+          { pubkey: ata, isSigner: false, isWritable: true },
+          { pubkey: TOKEN_2022_PROGRAM_ID, isSigner: false, isWritable: false },
+        ], data,
+      }));
+    }
+    const sig = await signAndSend(tx, status);
+    status.innerHTML = `${tradeSide === "buy" ? "Bought" : "Sold"} 🎉 <a target="_blank" rel="noopener" href="${explorerTx(sig)}" style="color:var(--accent);font-weight:800">Transaction ↗</a>`;
+    toast("Trade confirmed on devnet ✅");
+    await loadMarket(t); refreshBalance();
+  } catch (e) {
+    const msg = String(e?.message || e);
+    status.textContent = /reject|denied|cancel/i.test(msg)
+      ? "Signature rejected — nothing traded." : "Failed: " + msg;
+  }
+}
+
+/* ---------- Explore plugins (real RPC / wallet data only) ---------- */
+async function rpcTokenInfo(mintStr) {
+  const mintPk = new PublicKey(mintStr.trim());
+  const info = await getMint(connection, mintPk, "confirmed", TOKEN_2022_PROGRAM_ID);
+  const feeCfg = getTransferFeeConfig(info);
+  const meta = await getTokenMetadata(connection, mintPk, "confirmed", TOKEN_2022_PROGRAM_ID).catch(() => null);
+  return {
+    mint: mintPk.toBase58(), name: meta?.name || null, symbol: meta?.symbol || null,
+    decimals: info.decimals, supply: Number(info.supply) / 10 ** info.decimals,
+    creatorFeePct: feeCfg ? feeCfg.newerTransferFee.transferFeeBasisPoints / 100 : 0,
+  };
+}
+$("plugFeeBtn")?.addEventListener("click", async () => {
+  const out = $("plugFeeOut");
+  try {
+    const t = await rpcTokenInfo($("plugFeeMint").value);
+    const amt = Number($("plugFeeAmount").value) || 0;
+    const fee = amt * t.creatorFeePct / 100;
+    out.textContent = `$${t.symbol || "?"} creator fee on-chain: ${t.creatorFeePct}%\nTransfer ${fmt(amt)} → receiver gets ${fmt(Math.round((amt - fee) * 100) / 100)}, creator earns ${fmt(Math.round(fee * 100) / 100)} automatically.`;
+  } catch (e) { out.textContent = "Could not read mint from RPC: " + (e?.message || e); }
+});
+$("plugPortfolioBtn")?.addEventListener("click", async () => {
+  const out = $("plugPortfolioOut");
+  if (!(await ensureWallet())) { out.textContent = "Connect your wallet first."; return; }
+  try {
+    out.textContent = "Loading from RPC…";
+    const res = await connection.getParsedTokenAccountsByOwner(wallet.publicKey, { programId: TOKEN_2022_PROGRAM_ID });
+    const rows = res.value.map(({ account }) => {
+      const i = account.data.parsed.info;
+      return { mint: i.mint, amount: i.tokenAmount.uiAmount || 0 };
+    }).filter((r) => r.amount > 0);
+    const sol = await connection.getBalance(wallet.publicKey) / LAMPORTS_PER_SOL;
+    out.textContent = `Wallet ${short(wallet.publicKey.toBase58())} · ${sol.toFixed(4)} SOL (${net().label})\n` +
+      (rows.length ? rows.map((r) => `${short(r.mint)}  ${fmt(r.amount)}`).join("\n") : "No Token-2022 balances.");
+  } catch (e) { out.textContent = "RPC error: " + (e?.message || e); }
+});
+$("plugExploreBtn")?.addEventListener("click", async () => {
+  const out = $("plugExploreOut");
+  try {
+    const t = await rpcTokenInfo($("plugExploreMint").value);
+    const pool = net().isMainnet ? null : await fetchPool(t.mint).catch(() => null);
+    out.textContent = `${t.name || "Unknown"} ($${t.symbol || "?"})\nMint: ${t.mint}\nSupply: ${fmt(t.supply)} · Decimals: ${t.decimals}\nCreator fee: ${t.creatorFeePct}% per transfer\nPool price: ${pool ? fmtPrice(pool.price) + " SOL · mcap " + (pool.price * t.supply).toFixed(4) + " SOL" : "no pool yet"}`;
+  } catch (e) { out.textContent = "Could not read mint from RPC: " + (e?.message || e); }
+});
+$("plugTradesBtn")?.addEventListener("click", async () => {
+  const out = $("plugTradesOut");
+  try {
+    const trades = await fetchTrades($("plugTradesMint").value.trim());
+    out.textContent = trades.length
+      ? trades.slice(-20).reverse().map((x) =>
+          `${new Date(x.time * 1000).toLocaleString()} ${x.side.toUpperCase()} ${x.sol.toFixed(4)} SOL @ ${fmtPrice(x.price)} SOL`).join("\n")
+      : "No pool trades yet for this mint.";
+  } catch (e) { out.textContent = "RPC error: " + (e?.message || e); }
+});
+$("plugHoldersBtn")?.addEventListener("click", async () => {
+  const out = $("plugHoldersOut");
+  try {
+    const res = await connection.getTokenLargestAccounts(new PublicKey($("plugHoldersMint").value.trim()));
+    out.textContent = res.value.filter((a) => a.uiAmount > 0)
+      .map((a, i) => `#${i + 1} ${short(a.address.toBase58())}  ${fmt(a.uiAmount)}`).join("\n") || "No holders found.";
+  } catch (e) { out.textContent = "RPC error: " + (e?.message || e); }
+});
+const PLUGINS_KEY = "royalty-mint:community-plugins:v1";
+function renderCommunityPlugins() {
+  const out = $("plugListOut"); if (!out) return;
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(PLUGINS_KEY)) || []; } catch { list = []; }
+  out.innerHTML = list.length
+    ? list.map((p, i) => `<div style="margin-bottom:.5rem"><a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:800">${esc(p.name)} ↗</a> — ${esc(p.description)} <button class="btn btn-small" data-plug-del="${i}">Remove</button></div>`).join("")
+    : "No community plugins added in this browser yet.";
+  out.querySelectorAll("[data-plug-del]").forEach((b) => b.addEventListener("click", () => {
+    list.splice(Number(b.dataset.plugDel), 1);
+    localStorage.setItem(PLUGINS_KEY, JSON.stringify(list));
+    renderCommunityPlugins();
+  }));
+}
+$("plugAddBtn")?.addEventListener("click", () => {
+  const name = $("plugName").value.trim(), description = $("plugDesc").value.trim(), url = $("plugUrl").value.trim();
+  if (!name || !/^https:\/\//.test(url)) { toast("Plugin needs a name and an https:// URL."); return; }
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem(PLUGINS_KEY)) || []; } catch { list = []; }
+  list.push({ name, description, url });
+  localStorage.setItem(PLUGINS_KEY, JSON.stringify(list));
+  $("plugName").value = $("plugDesc").value = $("plugUrl").value = "";
+  renderCommunityPlugins();
+  toast("Plugin saved in this browser 🧩");
+});
+renderCommunityPlugins();
+
+/* ---------- AI Agent Connector ----------
+   Architecture, honestly: no backend server. Read tools call Solana RPC.
+   Write tools return UNSIGNED transactions (base64); the user's wallet
+   signs. The agent never holds a private key. Prepare-actions require a
+   locally generated agent key (only its SHA-256 hash is stored here). */
+const AGENT_KEY_HASH = "royalty-mint:agent-key-hash:v1";
+async function sha256Hex(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function agentKeyStatus() {
+  const el = $("agentKeyStatus"); if (!el) return;
+  el.textContent = localStorage.getItem(AGENT_KEY_HASH)
+    ? "Agent key: ACTIVE (hash stored in this browser). Give the key to your agent; prepare-actions require it. Revoke anytime — the old key stops working immediately."
+    : "Agent key: not generated. Prepare-actions stay locked until you generate one. The key is stored only as a hash in this browser; revoke anytime.";
+}
+$("agentKeyBtn")?.addEventListener("click", async () => {
+  const key = "rmk_" + [...crypto.getRandomValues(new Uint8Array(24))]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem(AGENT_KEY_HASH, await sha256Hex(key));
+  agentKeyStatus();
+  toast("Agent key generated — copy it now, shown once 🤖", 8000);
+  const el = $("agentKeyStatus");
+  el.innerHTML = `Your agent key (shown once, copy now): <code style="color:var(--accent);word-break:break-all">${esc(key)}</code><br>Only its hash is stored in this browser. Revoke anytime below.`;
+});
+$("agentKeyRevokeBtn")?.addEventListener("click", () => {
+  localStorage.removeItem(AGENT_KEY_HASH);
+  agentKeyStatus();
+  toast("Agent key revoked — prepare-actions locked 🔒");
+});
+agentKeyStatus();
+async function requireAgentKey(agentKey) {
+  const stored = localStorage.getItem(AGENT_KEY_HASH);
+  if (!stored) throw new Error("Agent key not generated. The user must generate one in the AI Agent Connector section first.");
+  if (!agentKey || (await sha256Hex(agentKey)) !== stored)
+    throw new Error("Invalid agent key. Prepare-actions are locked for this agent.");
+}
+function txToBase64(tx) {
+  const bytes = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin);
+}
+async function prepareTx(payerStr, instructions, extraSigners = []) {
+  const payer = new PublicKey(payerStr);
+  const tx = new Transaction().add(...instructions);
+  const { blockhash } = await connection.getLatestBlockhash("confirmed");
+  tx.recentBlockhash = blockhash;
+  tx.feePayer = payer;
+  if (extraSigners.length) tx.partialSign(...extraSigners);
+  return {
+    transactionBase64: txToBase64(tx), network: networkKey,
+    note: "Unsigned transaction. Deserialize, sign with the user's wallet, then send. RoyaltyMint never holds private keys.",
+  };
+}
+window.RoyaltyMintAgent = {
+  manifest: "https://royalty-mint.vercel.app/agent-manifest.json",
+  async get_token(mint) { return rpcTokenInfo(mint); },
+  async list_tokens() {
+    return tokens.map((t) => ({ mint: t.mint, name: t.name, symbol: t.symbol, fee: t.fee, supply: t.supply, price: t.price ?? null, network: networkKey }));
+  },
+  async get_pool_price(mint) {
+    if (net().isMainnet) throw new Error("Mainnet market not deployed yet; switch the page to Devnet.");
+    const pool = await fetchPool(mint);
+    if (!pool) return { mint, pool: null, note: "No liquidity pool yet for this mint." };
+    return { mint, ...pool };
+  },
+  async get_trade_history(mint) { return fetchTrades(mint); },
+  async prepare_create_token({ name, symbol, description = "", uri = "", feePct = 1, supply = 1000000, payer, agentKey }) {
+    await requireAgentKey(agentKey);
+    if (!name || !symbol || !payer) throw new Error("name, symbol and payer are required.");
+    const payerPk = new PublicKey(payer);
+    const mintKp = Keypair.generate();
+    const mint = mintKp.publicKey;
+    const feeBasisPoints = Math.round(feePct * 100);
+    const maxFee = BigInt(Math.max(1, Math.round(supply * 0.01))) * 10n ** BigInt(DECIMALS);
+    const metadata = { updateAuthority: payerPk, mint, name, symbol, uri, additionalMetadata: description ? [["description", description]] : [] };
+    const mintLen = getMintLen([ExtensionType.TransferFeeConfig, ExtensionType.MetadataPointer]);
+    const metadataLen = TYPE_SIZE + LENGTH_SIZE + packMetadata(metadata).length;
+    const lamports = await connection.getMinimumBalanceForRentExemption(mintLen + metadataLen);
+    const ata = getAssociatedTokenAddressSync(mint, payerPk, false, TOKEN_2022_PROGRAM_ID);
+    const ixs = [
+      SystemProgram.createAccount({ fromPubkey: payerPk, newAccountPubkey: mint, space: mintLen, lamports, programId: TOKEN_2022_PROGRAM_ID }),
+      createInitializeTransferFeeConfigInstruction(mint, payerPk, payerPk, feeBasisPoints, maxFee, TOKEN_2022_PROGRAM_ID),
+      createInitializeMetadataPointerInstruction(mint, payerPk, mint, TOKEN_2022_PROGRAM_ID),
+      createInitializeMintInstruction(mint, DECIMALS, payerPk, null, TOKEN_2022_PROGRAM_ID),
+      createInitializeMetadataInstruction({ programId: TOKEN_2022_PROGRAM_ID, metadata: mint, updateAuthority: payerPk, mint, mintAuthority: payerPk, name, symbol, uri }),
+      ...(description ? [createUpdateFieldInstruction({ programId: TOKEN_2022_PROGRAM_ID, metadata: mint, updateAuthority: payerPk, field: "description", value: description })] : []),
+      createAssociatedTokenAccountInstruction(payerPk, ata, payerPk, mint, TOKEN_2022_PROGRAM_ID),
+      createMintToInstruction(mint, ata, payerPk, BigInt(supply) * 10n ** BigInt(DECIMALS), [], TOKEN_2022_PROGRAM_ID),
+    ];
+    return { mint: mint.toBase58(), ...(await prepareTx(payer, ixs, [mintKp])) };
+  },
+  async prepare_buy({ mint, sol, payer, agentKey }) {
+    await requireAgentKey(agentKey);
+    if (net().isMainnet) throw new Error("Mainnet market not deployed yet; devnet only.");
+    const pool = await fetchPool(mint);
+    if (!pool) throw new Error("No liquidity pool for this mint yet.");
+    const payerPk = new PublicKey(payer);
+    const { mint: mintPk, pool: poolPk, vault } = poolPdasSafe(mint);
+    const ata = getAssociatedTokenAddressSync(mintPk, payerPk, false, TOKEN_2022_PROGRAM_ID);
+    const ixs = [];
+    if (!(await connection.getAccountInfo(ata)))
+      ixs.push(createAssociatedTokenAccountInstruction(payerPk, ata, payerPk, mintPk, TOKEN_2022_PROGRAM_ID));
+    const data = new Uint8Array(17); data[0] = 1;
+    data.set(u64le(BigInt(Math.round(sol * LAMPORTS_PER_SOL))), 1);
+    data.set(u64le(BigInt(Math.floor(quoteBuy(pool, sol) * 0.95 * 10 ** pool.decimals))), 9);
+    ixs.push(new TransactionInstruction({
+      programId: marketProgram(),
+      keys: [
+        { pubkey: payerPk, isSigner: true, isWritable: true },
+        { pubkey: mintPk, isSigner: false, isWritable: false },
+        { pubkey: poolPk, isSigner: false, isWritable: true },
+        { pubkey: vault, isSigner: false, isWritable: true },
+        { pubkey: ata, isSigner: false, isWritable: true },
+        { pubkey: TOKEN_2022_PROGRAM_ID, isSigner: false, isWritable: false },
+        { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+      ], data,
+    }));
+    return { quote: { solIn: sol, tokensOutApprox: quoteBuy(pool, sol), price: pool.price }, ...(await prepareTx(payer, ixs)) };
+  },
+  async prepare_sell({ mint, tokens: amount, payer, agentKey }) {
+    await requireAgentKey(agentKey);
+    if (net().isMainnet) throw new Error("Mainnet market not deployed yet; devnet only.");
+    const pool = await fetchPool(mint);
+    if (!pool) throw new Error("No liquidity pool for this mint yet.");
+    const payerPk = new PublicKey(payer);
+    const { mint: mintPk, pool: poolPk, vault } = poolPdasSafe(mint);
+    const ata = getAssociatedTokenAddressSync(mintPk, payerPk, false, TOKEN_2022_PROGRAM_ID);
+    const data = new Uint8Array(17); data[0] = 2;
+    data.set(u64le(BigInt(Math.round(amount * 10 ** pool.decimals))), 1);
+    data.set(u64le(BigInt(Math.floor(quoteSell(pool, amount) * 0.95 * LAMPORTS_PER_SOL))), 9);
+    const ixs = [new TransactionInstruction({
+      programId: marketProgram(),
+      keys: [
+        { pubkey: payerPk, isSigner: true, isWritable: true },
+        { pubkey: mintPk, isSigner: false, isWritable: false },
+        { pubkey: poolPk, isSigner: false, isWritable: true },
+        { pubkey: vault, isSigner: false, isWritable: true },
+        { pubkey: ata, isSigner: false, isWritable: true },
+        { pubkey: TOKEN_2022_PROGRAM_ID, isSigner: false, isWritable: false },
+      ], data,
+    })];
+    return { quote: { tokensIn: amount, solOutApprox: quoteSell(pool, amount), price: pool.price }, ...(await prepareTx(payer, ixs)) };
+  },
+};

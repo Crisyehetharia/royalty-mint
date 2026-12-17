@@ -120,7 +120,7 @@ img.token-img{object-fit:cover}
 .progress-label{font-size:.74rem;color:var(--muted);margin-top:.3rem}
 .trend-wrap{margin-bottom:1rem;padding:1rem}
 .trend-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
-.trend-table{width:100%;border-collapse:collapse;min-width:640px;font-size:.88rem}
+.trend-table{width:100%;border-collapse:collapse;min-width:980px;font-size:.88rem}
 .trend-table th{color:var(--muted);text-align:right;padding:.45rem .6rem;border-bottom:1px solid var(--border);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
 .trend-table th:first-child{text-align:left}
 .trend-table td{padding:.48rem .6rem;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
@@ -306,7 +306,7 @@ img,canvas,table,pre{max-width:100%}
   .btn-withdraw{width:100%}
   .toast{left:1rem;right:1rem;transform:none;bottom:4.6rem;border-radius:12px}
   .rpc-status{left:1rem;right:auto;bottom:1rem}
-  .trend-table{min-width:620px}
+  .trend-table{min-width:920px}
   .hero-stats div{min-width:0}
   .search-row select{width:100%}
   .modal-backdrop{padding:.6rem}

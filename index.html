@@ -82,7 +82,7 @@
         <button class="dash-nav is-active" data-dash="overview">▦ Overview</button>
         <button class="dash-nav" data-dash="mytokens">🪙 Portfolio</button>
         <a class="dash-nav" href="#create">＋ Create Token</a>
-        <button class="dash-nav" data-dash="royalties">👑 Royalties</button>
+        <button class="dash-nav" data-dash="royalties">💸 Revenue</button>
         <button class="dash-nav" data-dash="analytics">📊 Analytics</button>
         <button class="dash-nav" data-dash="transactions">⇄ Transactions</button>
         <button class="dash-nav" data-dash="settings">⚙ Settings</button>
@@ -128,7 +128,7 @@
           <p class="empty" id="myTokensEmpty" hidden>No tokens yet on this network. <a href="#create" class="accent-link">Create your first token →</a></p>
         </div>
         <div class="dash-panel" id="dash-royalties" hidden>
-          <h3>Royalties</h3>
+          <h3>Revenue</h3>
           <p class="hint" style="margin-bottom:1rem">Withheld transfer fees per token where your wallet is the withdraw authority. Full claim flow is in the Revenue Dashboard below.</p>
           <div id="dashRoyalties" class="plugin-out" style="max-height:none"></div>
           <a class="btn btn-primary" href="#revenue" style="margin-top:1rem">Open Revenue Dashboard</a>
@@ -185,10 +185,10 @@
     <div class="trend-wrap card">
       <div class="chart-head"><strong id="trendTitle">🔥 Trending</strong><span>global pools · % from real trade price history</span></div>
       <div class="trend-scroll"><table class="trend-table">
-        <thead><tr><th>Project</th><th>Market Cap</th><th>1H</th><th>6H</th><th>24H</th><th>TXN</th><th>Age</th></tr></thead>
-        <tbody id="trendBody"><tr><td colspan="7" class="hint"><span class="spinner" aria-hidden="true"></span> Loading global pools from chain…</td></tr></tbody>
+        <thead><tr><th>Project</th><th>Price</th><th>Market Cap</th><th>Volume</th><th>Liquidity</th><th>1H</th><th>6H</th><th>24H</th><th>TXN</th><th>Age</th></tr></thead>
+        <tbody id="trendBody"><tr><td colspan="10" class="hint"><span class="spinner" aria-hidden="true"></span> Loading global pools from chain…</td></tr></tbody>
       </table></div>
-      <p class="hint">Market cap in SOL from pool price × on-chain supply. “—” means not enough real trade history yet — never invented.</p>
+      <p class="hint">Price, volume, and liquidity (pool SOL reserve) are read from the real on-chain pool; market cap in SOL from pool price × on-chain supply. “—” means no pool or not enough real trade history yet — never invented.</p>
     </div>
     <div class="grid" id="tokenGrid"></div>
     <p class="empty" id="emptyState" hidden>No tokens match your search. Create the first one below 👇</p>

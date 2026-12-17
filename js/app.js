@@ -335,7 +335,7 @@ function rebuildTokens() {
       image: t.image || prev.image || "", desc: t.desc || prev.desc || "",
       name: t.name || prev.name, symbol: t.symbol || prev.symbol };
     // A refresh must never blank data we already have (RPC 429 flicker).
-    for (const k of ["fee", "supply", "decimals", "price", "volume", "holders", "mintWithheld", "withdrawAuthority", "pool"])
+    for (const k of ["fee", "supply", "decimals", "price", "volume", "liquiditySol", "holders", "mintWithheld", "withdrawAuthority", "pool"])
       if (merged[k] == null && prev[k] != null) merged[k] = prev[k];
     if ((!merged.trades || !merged.trades.length) && prev.trades?.length) merged.trades = prev.trades;
     byMint.set(t.mint, merged);
@@ -394,7 +394,7 @@ async function enrichTokens(list, conn = connection, key = networkKey) {
       const poolInfos = await rpcRetry(() => conn.getMultipleAccountsInfo(poolKeys));
       list.forEach((t, i) => {
         const pool = poolInfos[i] ? parsePoolState(poolInfos[i].data, poolKeys[i]) : null;
-        if (pool) { t.pool = pool; t.price = pool.price; }
+        if (pool) { t.pool = pool; t.price = pool.price; t.liquiditySol = pool.solReserve; }
         else if (!t.pool) { t.price = null; }
       });
       const pooled = list.filter((t) => t.pool);
@@ -407,7 +407,7 @@ async function enrichTokens(list, conn = connection, key = networkKey) {
     }
     for (const t of list) cacheStore(`token:${key}:${t.mint}`, {
       fee: t.fee ?? null, supply: t.supply ?? null, decimals: t.decimals ?? null,
-      price: t.price ?? null, volume: t.volume ?? null, name: t.name, symbol: t.symbol,
+      price: t.price ?? null, volume: t.volume ?? null, liquiditySol: t.pool?.solReserve ?? t.liquiditySol ?? null, name: t.name, symbol: t.symbol,
       desc: t.desc || "", image: t.image || "", mintWithheld: t.mintWithheld ?? null,
       withdrawAuthority: t.withdrawAuthority ?? null,
     });
@@ -507,10 +507,13 @@ function renderTrendTable(list) {
   body.innerHTML = list.length ? list.map((t) => `<tr data-mint="${esc(t.mint)}">
     <td><div class="trend-proj">${t.image ? `<img src="${esc(t.image)}" alt="">` : '<div class="token-img">👑</div>'}
       <div><strong>${esc(t.name || short(t.mint))}</strong> ${t.global ? '<span class="global-pill">🌍</span>' : '<span class="local-pill">📍</span>'}<br><span class="hint">$${esc(t.symbol || "—")} · fee ${t.fee == null ? "loading…" : t.fee.toFixed(1) + "%"}</span></div></div></td>
+    <td>${t.price == null ? "—" : fmtPrice(t.price) + " SOL"}</td>
     <td>${t.price != null && t.supply ? (t.price * t.supply).toFixed(4) + " SOL" : "—"}</td>
+    <td>${t.volume == null ? "—" : t.volume.toFixed(4) + " SOL"}</td>
+    <td>${(t.pool?.solReserve ?? t.liquiditySol) == null ? "—" : (t.pool?.solReserve ?? t.liquiditySol).toFixed(4) + " SOL"}</td>
     <td>${pctCell(pctChange(t, 1))}</td><td>${pctCell(pctChange(t, 6))}</td><td>${pctCell(pctChange(t, 24))}</td>
     <td>${t.trades ? t.trades.length : "—"}</td><td>${ageLabel(t)}</td></tr>`).join("")
-    : '<tr><td colspan="7" class="hint">No tokens match — create the first one and open its pool to go public 🌍</td></tr>';
+    : '<tr><td colspan="10" class="hint">No tokens match — create the first one and open its pool to go public 🌍</td></tr>';
   body.querySelectorAll("tr[data-mint]").forEach((row) =>
     row.addEventListener("click", () => openModal(tokens.find((t) => t.mint === row.dataset.mint))));
 }

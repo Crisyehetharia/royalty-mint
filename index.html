@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RoyaltyMint — Creator Tokens with Unbypassable Royalties</title>
+<meta name="description" content="Launch a Token-2022 creator token on Solana. The transfer fee lives inside the token itself, so creator royalties cannot be bypassed. Demo by alifuru.">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
+</head>
+<body>
+<div class="ticker" aria-hidden="true"><div class="ticker-track" id="tickerTrack"></div></div>
+
+<header class="topbar">
+  <a class="logo" href="#"><span class="logo-mark">👑</span> Royalty<span class="logo-accent">Mint</span></a>
+  <nav class="nav">
+    <a href="#trending">Trending</a>
+    <a href="#create">Create</a>
+    <a href="#how">How it works</a>
+    <a href="#proof">Live proof</a>
+  </nav>
+  <button class="btn btn-wallet" id="connectBtn">Connect Wallet</button>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-badge">⚡ Solana Token-2022 · Devnet demo</div>
+    <h1>Creator tokens with royalties<br><span class="grad">that can't be bypassed.</span></h1>
+    <p class="hero-sub">Launch your community token in one click. The transfer fee lives <strong>inside the token itself</strong> — every trade, every wallet-to-wallet move, automatically pays you. No marketplace promises. No opt-outs.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#create">🚀 Launch your token</a>
+      <a class="btn btn-ghost" href="#how">How royalties work</a>
+    </div>
+    <div class="hero-stats">
+      <div><strong id="statTokens">—</strong><span>demo tokens listed</span></div>
+      <div><strong>1%</strong><span>example creator fee</span></div>
+      <div><strong>0</strong><span>ways to bypass it</span></div>
+    </div>
+  </section>
+
+  <section id="trending" class="section">
+    <div class="section-head">
+      <h2>🔥 Trending creator tokens</h2>
+      <span class="demo-tag">Demo data — not real listings</span>
+    </div>
+    <div class="search-row">
+      <input type="search" id="searchInput" placeholder="Search name or symbol…" aria-label="Search tokens">
+      <select id="sortSelect" aria-label="Sort tokens">
+        <option value="volume">Top volume</option>
+        <option value="fee">Highest creator fee</option>
+        <option value="holders">Most holders</option>
+      </select>
+    </div>
+    <div class="grid" id="tokenGrid"></div>
+    <p class="empty" id="emptyState" hidden>No demo tokens match your search.</p>
+  </section>
+
+  <section id="create" class="section">
+    <div class="section-head"><h2>🛠️ Create your creator token</h2><span class="demo-tag">Demo form — no transaction is sent</span></div>
+    <div class="create-wrap">
+      <form class="card form" id="createForm">
+        <label>Token name
+          <input type="text" id="fName" maxlength="32" placeholder="e.g. Nara Snack Club" required>
+        </label>
+        <label>Symbol
+          <input type="text" id="fSymbol" maxlength="8" placeholder="e.g. NARA" required style="text-transform:uppercase">
+        </label>
+        <label>Description
+          <textarea id="fDesc" rows="3" maxlength="240" placeholder="What is your community about?"></textarea>
+        </label>
+        <label>Token image
+          <input type="file" id="fImage" accept="image/*">
+        </label>
+        <label class="fee-label">Creator royalty fee: <strong id="feeValue">1.0%</strong>
+          <input type="range" id="fFee" min="0" max="5" step="0.1" value="1">
+          <span class="hint">Charged on every transfer, enforced by the Token-2022 program itself. Platform share: 0.1% (demo).</span>
+        </label>
+        <label>Total supply
+          <input type="number" id="fSupply" min="1" value="1000000">
+        </label>
+        <button class="btn btn-primary btn-block" type="submit">Preview launch</button>
+        <p class="hint center">Demo only — this does not create a token or move funds.</p>
+      </form>
+
+      <div class="card preview">
+        <h3>Live preview</h3>
+        <div class="preview-token">
+          <img id="pImage" alt="Token image preview" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23222'/><text x='50' y='68' font-size='52' text-anchor='middle'>👑</text></svg>">
+          <div>
+            <div class="preview-name" id="pName">Your Token</div>
+            <div class="preview-symbol" id="pSymbol">$SYMBOL</div>
+          </div>
+        </div>
+        <p class="preview-desc" id="pDesc">Your community description will appear here.</p>
+        <ul class="preview-list">
+          <li><span>Creator fee</span><strong id="pFee">1.0% per transfer</strong></li>
+          <li><span>Supply</span><strong id="pSupply">1,000,000</strong></li>
+          <li><span>Standard</span><strong>Token-2022 TransferFee</strong></li>
+          <li><span>Network</span><strong>Solana devnet (demo)</strong></li>
+        </ul>
+        <div class="fee-sim">
+          <h4>Fee simulator</h4>
+          <label>Someone transfers <input type="number" id="simAmount" value="100" min="0"> tokens</label>
+          <p id="simResult">Receiver gets <strong>99</strong> · You earn <strong>1</strong> automatically.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" class="section">
+    <div class="section-head"><h2>💸 How unbypassable royalties work</h2></div>
+    <div class="steps">
+      <article class="card step"><div class="step-num">1</div><h3>Fee lives in the token</h3><p>Your mint is created with the Token-2022 <em>TransferFee</em> extension. The rule is enforced by Solana's official token program — not by a marketplace.</p></article>
+      <article class="card step"><div class="step-num">2</div><h3>Every transfer pays you</h3><p>DEX trade, wallet-to-wallet, any app: the fee is withheld automatically. Nobody can choose to skip it, unlike marketplace royalties.</p></article>
+      <article class="card step"><div class="step-num">3</div><h3>Harvest &amp; withdraw</h3><p>Withheld fees accumulate in recipient accounts. You harvest them to your account and withdraw — your earnings, on your schedule.</p></article>
+    </div>
+    <div class="card compare">
+      <h3>Marketplace royalty vs RoyaltyMint</h3>
+      <table>
+        <thead><tr><th></th><th>Marketplace promise</th><th>Token-2022 fee</th></tr></thead>
+        <tbody>
+          <tr><td>Who enforces it?</td><td>Each marketplace</td><td>Solana token program</td></tr>
+          <tr><td>Can traders bypass?</td><td>Yes — use another venue</td><td>No — fee is in the token</td></tr>
+          <tr><td>Wallet-to-wallet</td><td>No royalty</td><td>Royalty still charged</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="proof" class="section">
+    <div class="section-head"><h2>🧪 Live devnet proof</h2></div>
+    <div class="card proof">
+      <p>Our foundation example is already live on Solana devnet: a Token-2022 mint with a 1% transfer fee (cap 1 token). We minted 1,000, transferred 100 → receiver got 99, then harvested the 1-token fee back. Four finalized transactions, tests 5/5 green.</p>
+      <div class="mint-box">
+        <span>Example mint (devnet)</span>
+        <code id="mintAddress">BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59</code>
+        <button class="btn btn-small" id="copyMint">Copy</button>
+      </div>
+      <div class="proof-links">
+        <a class="btn btn-ghost" href="https://explorer.solana.com/address/BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59?cluster=devnet" target="_blank" rel="noopener">View on Solana Explorer ↗</a>
+        <a class="btn btn-ghost" href="https://github.com/Crisyehetharia/token2022-example" target="_blank" rel="noopener">Example code on GitHub ↗</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p><strong>RoyaltyMint</strong> by alifuru · Demo concept for Colosseum Eternal — not a live trading product. Demo data only; nothing here is financial advice.</p>
+</footer>
+
+<div class="modal-backdrop" id="modalBackdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="modal-close" id="modalClose" aria-label="Close">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

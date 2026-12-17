@@ -1,0 +1,193 @@
+// RoyaltyMint — database blueprint (NOT live yet).
+//
+// Status: design only. No database is provisioned, no DATABASE_URL is
+// set in Vercel, and the API in ../api/ currently reads everything
+// straight from Solana RPC. This schema is the target for the indexer
+// phase (see ../docs/backend.md): an indexer tails the market program
+// + Token-2022 mints and fills these tables so listing/analytics/
+// revenue history no longer depend on bounded RPC samples.
+//
+// Anti-double-indexing: every on-chain fact carries a unique constraint
+// on its natural key (signature, mint, wallet+mint, ...), so replaying
+// the indexer from any slot is idempotent (upsert / skip on conflict).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Wallet identity. Created on first successful sign-in
+/// (POST /api/auth/verify) or first indexed on-chain appearance.
+model User {
+  id           String   @id @default(cuid())
+  wallet       String   @unique // base58 pubkey — natural key
+  displayName  String?
+  createdAt    DateTime @default(now())
+  lastSeenAt   DateTime @default(now())
+
+  tokens        Token[]         @relation("TokenCreator")
+  transactions  Transaction[]
+  claims        Claim[]
+  subscriptions Subscription[]
+  revenue       RevenueBalance[]
+
+  @@map("users")
+}
+
+/// One row per Token-2022 mint known to RoyaltyMint.
+/// A token becomes "global" when its market pool exists on-chain.
+model Token {
+  id            String   @id @default(cuid())
+  mint          String   @unique // base58 mint — natural key
+  network       String   @default("devnet") // devnet | mainnet
+  creatorWallet String
+  creator       User     @relation("TokenCreator", fields: [creatorWallet], references: [wallet])
+  name          String?
+  symbol        String?
+  uri           String?
+  description   String?
+  decimals      Int
+  supplyRaw     String // u64 as decimal string (exceeds JS safe int)
+  poolAddress   String?  @unique // market pool PDA, once created
+  vaultAddress  String?  @unique
+  isGlobal      Boolean  @default(false) // pool exists on-chain
+  createdSlot   BigInt?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  config       TokenConfig?
+  transactions Transaction[]
+  feeEvents    FeeEvent[]
+  revenue      RevenueBalance[]
+  claims       Claim[]
+
+  @@index([network, isGlobal])
+  @@index([creatorWallet])
+  @@map("tokens")
+}
+
+/// Immutable-at-creation fee/authority configuration snapshot,
+/// refreshed by the indexer if authorities change on-chain.
+model TokenConfig {
+  id                        String   @id @default(cuid())
+  mint                      String   @unique
+  token                     Token    @relation(fields: [mint], references: [mint])
+  feeBps                    Int // newerTransferFee basis points
+  maximumFeeRaw             String // u64 decimal string
+  mintAuthority             String? // null = revoked
+  freezeAuthority           String?
+  transferFeeConfigAuthority String?
+  withdrawWithheldAuthority String?
+  metadataUpdateAuthority   String?
+  updatedAt                 DateTime @updatedAt
+
+  @@map("token_config")
+}
+
+/// Indexed on-chain transactions touching RoyaltyMint (create, pool
+/// init, buy, sell, harvest, withdraw). Signature is the natural key:
+/// re-indexing the same slot can never insert a duplicate.
+model Transaction {
+  id          String   @id @default(cuid())
+  signature   String   @unique
+  network     String   @default("devnet")
+  slot        BigInt
+  blockTime   DateTime?
+  kind        String // create_token | init_pool | buy | sell | harvest | withdraw | transfer
+  wallet      String?
+  user        User?    @relation(fields: [wallet], references: [wallet])
+  mint        String?
+  token       Token?   @relation(fields: [mint], references: [mint])
+  solLamports String? // u64 decimal string, when applicable
+  tokenAmountRaw String?
+  priceE6     String? // from RM_TRADE log, when applicable
+  success     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  feeEvents FeeEvent[]
+  claims    Claim[]
+
+  @@index([mint, blockTime])
+  @@index([wallet, blockTime])
+  @@index([kind, blockTime])
+  @@map("transactions")
+}
+
+/// One withheld-fee accrual per trade/transfer. Unique on
+/// (signature, mint, kind) so indexer replay cannot double-count fees.
+model FeeEvent {
+  id           String      @id @default(cuid())
+  signature    String
+  transaction  Transaction @relation(fields: [signature], references: [signature])
+  mint         String
+  token        Token       @relation(fields: [mint], references: [mint])
+  kind         String // trade_buy | trade_sell | transfer | harvest
+  feeAmountRaw String // u64 decimal string, withheld amount
+  slot         BigInt
+  blockTime    DateTime?
+  createdAt    DateTime    @default(now())
+
+  @@unique([signature, mint, kind])
+  @@index([mint, blockTime])
+  @@map("fee_events")
+}
+
+/// Materialized creator revenue per (wallet, mint), maintained by the
+/// indexer from fee_events + claims. This is what makes lifetime
+/// "withdrawn" answerable (today /api/revenue returns null honestly).
+model RevenueBalance {
+  id              String   @id @default(cuid())
+  wallet          String
+  user            User     @relation(fields: [wallet], references: [wallet])
+  mint            String
+  token           Token    @relation(fields: [mint], references: [mint])
+  accruedRaw      String   @default("0") // lifetime withheld fees
+  withdrawnRaw    String   @default("0") // lifetime claimed
+  claimableRaw    String   @default("0") // accrued - withdrawn (recomputed)
+  lastSyncedSlot  BigInt?
+  updatedAt       DateTime @updatedAt
+
+  @@unique([wallet, mint])
+  @@map("revenue_balances")
+}
+
+/// A creator fee claim (harvest + withdraw). Unique on signature.
+model Claim {
+  id           String      @id @default(cuid())
+  signature    String      @unique
+  transaction  Transaction @relation(fields: [signature], references: [signature])
+  wallet       String
+  user         User        @relation(fields: [wallet], references: [wallet])
+  mint         String
+  token        Token       @relation(fields: [mint], references: [mint])
+  amountRaw    String // u64 decimal string withdrawn to creator
+  slot         BigInt
+  blockTime    DateTime?
+  createdAt    DateTime    @default(now())
+
+  @@index([wallet, blockTime])
+  @@map("claims")
+}
+
+/// Premium plan subscription (future monetization; no payment flow yet).
+/// One active subscription per wallet+plan enforced in app logic;
+/// provider subscription id unique so webhook replays cannot duplicate.
+model Subscription {
+  id                     String    @id @default(cuid())
+  wallet                 String
+  user                   User      @relation(fields: [wallet], references: [wallet])
+  plan                   String // free | creator_pro | ...
+  status                 String // active | past_due | cancelled | expired
+  provider               String? // e.g. stripe | solana_pay
+  providerSubscriptionId String?   @unique
+  currentPeriodEnd       DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@index([wallet, status])
+  @@map("subscriptions")
+}

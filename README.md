@@ -37,7 +37,7 @@ Verified genesis proof (devnet): mint `BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYo
 
 - **[Technical Docs](https://royalty-mint.vercel.app/docs.html)** — architecture, market program instructions, agent + plugin manifests
 - **[Whitepaper](https://royalty-mint.vercel.app/whitepaper.html)** — deep dive into the unbypassable-royalty mechanism
-- **[Blueprint (PDF)](https://royalty-mint.vercel.app/blueprint.pdf)** — *RoyaltyMint: Complete Web3 Product, UI/UX & Technical Blueprint*, the development guide for this project (product concept, UI/UX, design system, architecture, database, API, security, monetization, 12-week roadmap). The PDF lives in this repository as [`blueprint.pdf`](blueprint.pdf) and is part of the project, not a separate document.
+- **[Blueprint (PDF)](https://royalty-mint.vercel.app/blueprint.html)** — *RoyaltyMint: Complete Web3 Product, UI/UX & Technical Blueprint*, the development guide for this project (product concept, UI/UX, design system, architecture, database, API, security, monetization, 12-week roadmap). The blueprint lives in this repository as [`blueprint.html`](blueprint.html) (the verified 23-page PDF embedded for in-browser reading and download) and is part of the project, not a separate document.
 - **[Website](https://royalty-mint.vercel.app)** — product overview, live tokens, launch & trading
 - **[Comparison Tool](https://royalty-mint.vercel.app/compare.html)** — marketplace royalty (bypassable, can be 0%) vs Token-2022 fee (automatic), plus launch costs
 
@@ -47,7 +47,8 @@ Verified genesis proof (devnet): mint `BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYo
 
 ### Core
 
-- **Web app** — static HTML/CSS/JS, talks directly to Solana RPC and the user's wallet. No backend, no custody
+- **Web app** — HTML/CSS/JS trading-terminal UI (blueprint design system), talks to the RoyaltyMint Node.js API and the user's wallet. No custody, no private keys
+- **Backend API** — Node.js Vercel serverless functions in [`api/`](api/): wallet auth (nonce + ed25519 verify), tokens, portfolio, revenue, transactions, analytics — live on-chain data, see [`docs/backend.md`](docs/backend.md). PostgreSQL/Prisma schema in [`prisma/schema.prisma`](prisma/schema.prisma) is ready to provision; the database itself is not live yet
 - **Token** — Token-2022 mint with `TransferFee` + `MetadataPointer`/`TokenMetadata`, 6 decimals
 - **Market program** — native Rust bonding-curve AMM on devnet: `EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9` (source in `program/`)
 
@@ -114,7 +115,7 @@ MIT — see the repository. Token launches and trades are your own responsibilit
 - **Website**: [royalty-mint.vercel.app](https://royalty-mint.vercel.app)
 - **Docs**: [royalty-mint.vercel.app/docs.html](https://royalty-mint.vercel.app/docs.html)
 - **Whitepaper**: [royalty-mint.vercel.app/whitepaper.html](https://royalty-mint.vercel.app/whitepaper.html)
-- **Blueprint (PDF)**: [royalty-mint.vercel.app/blueprint.pdf](https://royalty-mint.vercel.app/blueprint.pdf)
+- **Blueprint (PDF)**: [royalty-mint.vercel.app/blueprint.html](https://royalty-mint.vercel.app/blueprint.html)
 - **Comparison Tool**: [royalty-mint.vercel.app/compare.html](https://royalty-mint.vercel.app/compare.html)
 - **X**: [@CrisyeHet93](https://x.com/CrisyeHet93)
 - **Discord**: @elcriscuy

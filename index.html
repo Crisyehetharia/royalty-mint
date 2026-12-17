@@ -29,15 +29,15 @@
   <span class="devnet-tag" id="networkTag">DEVNET · LIVE</span>
   <button class="btn btn-ghost nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav">☰</button>
   <nav class="nav" id="mainNav">
-    <a href="#dashboard">Dashboard</a>
-    <a href="#tokens">Explorer</a>
-    <a href="#create">Create</a>
-    <a href="#revenue">Royalties</a>
+    <a href="#dashboard">Overview Dashboard</a>
+    <a href="#tokens">Explore Token</a>
+    <a href="#create">Create Token</a>
+    <a href="#revenue">Revenue Dashboard</a>
     <a href="#explore">Plugins</a>
     <a href="#agents">AI Agents</a>
     <a href="docs.html">Docs</a>
     <a href="whitepaper.html">Whitepaper</a>
-    <a href="blueprint.pdf">Blueprint (PDF)</a>
+    <a href="blueprint.html">Blueprint (PDF)</a>
   </nav>
   <div class="wallet-box">
     <span class="wallet-balance" id="walletBalance" hidden></span>
@@ -50,6 +50,7 @@
   <section class="hero">
     <div class="hero-copy">
       <div class="hero-badge" id="heroBadge">⚡ Solana Token-2022 · Live on devnet</div>
+      <p class="hero-tagline">Create. Earn. Grow.</p>
       <h1>Your Token.<br>Your Community.<br><span class="grad">Your Royalties.</span></h1>
       <p class="hero-sub">Launch Solana tokens with transparent transfer royalties on <strong id="heroNetwork">Solana devnet</strong>. The fee lives <strong>inside the token itself</strong>, enforced by Solana's Token-2022 program on every transfer — manage your whole creator ecosystem from one dashboard.</p>
       <div class="hero-cta">
@@ -74,12 +75,12 @@
 
   <!-- ===== Dashboard utama ===== -->
   <section id="dashboard" class="section">
-    <div class="section-head"><h2>👑 Creator Dashboard</h2><span class="live-tag">Your wallet · real RPC data</span></div>
+    <div class="section-head"><h2>👑 Overview Dashboard</h2><span class="live-tag">Your wallet · real RPC data</span></div>
     <div class="dash-shell">
       <aside class="dash-side">
         <div class="dash-brand">👑 RoyaltyMint</div>
         <button class="dash-nav is-active" data-dash="overview">▦ Overview</button>
-        <button class="dash-nav" data-dash="mytokens">🪙 My Tokens</button>
+        <button class="dash-nav" data-dash="mytokens">🪙 Portfolio</button>
         <a class="dash-nav" href="#create">＋ Create Token</a>
         <button class="dash-nav" data-dash="royalties">👑 Royalties</button>
         <button class="dash-nav" data-dash="analytics">📊 Analytics</button>
@@ -121,7 +122,7 @@
           </div>
         </div>
         <div class="dash-panel" id="dash-mytokens" hidden>
-          <h3>My Tokens</h3>
+          <h3>Portfolio</h3>
           <p class="hint" style="margin-bottom:1rem">Your tokens on the selected network: 🌍 global ones are read from their on-chain pools (visible from any browser), 📍 local ones live in this browser until you open a pool.</p>
           <div class="grid" id="myTokenGrid"></div>
           <p class="empty" id="myTokensEmpty" hidden>No tokens yet on this network. <a href="#create" class="accent-link">Create your first token →</a></p>
@@ -162,7 +163,7 @@
   <!-- ===== Token Explorer ===== -->
   <section id="tokens" class="section">
     <div class="section-head">
-      <h2 id="tokensTitle">🔎 Token Explorer — devnet</h2>
+      <span class="section-eyebrow">Explore Token</span><h2 id="tokensTitle">🔎 Token Explorer — devnet</h2>
       <span class="live-tag" id="tokensLiveTag">🌍 Global listing · read from on-chain pools</span>
     </div>
     <p class="hint" id="tokensHint" style="margin-bottom:1rem">🌍 <strong>Global listing, no backend:</strong> every token with a RoyaltyMint pool is read live from the market program on-chain — visible to every visitor, any browser. 📍 LOCAL tokens have no pool yet: <strong>creating a pool = publishing globally</strong>.</p>
@@ -200,11 +201,11 @@
     <div class="create-wrap">
       <form class="card form" id="createForm" novalidate>
         <ol class="wizard-steps" id="wizardSteps">
-          <li class="is-active" data-step="1"><i>1</i>Info</li>
-          <li data-step="2"><i>2</i>Economics</li>
-          <li data-step="3"><i>3</i>Royalty</li>
-          <li data-step="4"><i>4</i>Review</li>
-          <li data-step="5"><i>5</i>Deploy</li>
+          <li class="is-active" data-step="1"><i>1</i>Token Information</li>
+          <li data-step="2"><i>2</i>Supply &amp; Decimals</li>
+          <li data-step="3"><i>3</i>Royalty / Fee Configuration</li>
+          <li data-step="4"><i>4</i>Preview</li>
+          <li data-step="5"><i>5</i>Deploy Token</li>
         </ol>
 
         <fieldset class="wizard-pane" data-pane="1">
@@ -238,7 +239,7 @@
         </fieldset>
 
         <fieldset class="wizard-pane" data-pane="2" hidden>
-          <legend>2 · Token Economics</legend>
+          <legend>2 · Supply &amp; Decimals</legend>
           <label>Total supply
             <input type="number" id="fSupply" min="1" value="1000000">
             <span class="hint">Minted in full to your wallet in the creation transaction.</span>
@@ -260,7 +261,7 @@
         </fieldset>
 
         <fieldset class="wizard-pane" data-pane="3" hidden>
-          <legend>3 · Royalty Configuration</legend>
+          <legend>3 · Royalty / Fee Configuration</legend>
           <label class="fee-label">Creator royalty fee: <strong id="feeValue">1.0%</strong>
             <input type="range" id="fFee" min="0" max="5" step="0.1" value="1">
             <span class="hint">Charged on every transfer, enforced by the Token-2022 program itself. You are the fee + withdraw authority — 100% of it is yours. Max fee cap: 1% of supply per transfer.</span>
@@ -273,7 +274,7 @@
         </fieldset>
 
         <fieldset class="wizard-pane" data-pane="4" hidden>
-          <legend>4 · Review &amp; Preview</legend>
+          <legend>4 · Preview</legend>
           <ul class="preview-list" id="reviewList"></ul>
           <p class="hint">Estimated network cost: rent + fees, about 0.02–0.05 SOL on the selected network (devnet SOL is free from the faucet). RoyaltyMint charges no platform fee today — if that ever changes it will be shown here before you sign.</p>
         </fieldset>
@@ -300,7 +301,7 @@
       <div class="card preview">
         <h3>Live preview</h3>
         <div class="preview-token">
-          <img id="pImage" alt="Token image preview" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231a1033'/><text x='50' y='68' font-size='52' text-anchor='middle'>👑</text></svg>">
+          <img id="pImage" alt="Token image preview" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23121B2D'/><text x='50' y='68' font-size='52' text-anchor='middle'>👑</text></svg>">
           <div>
             <div class="preview-name" id="pName">Your Token</div>
             <div class="preview-symbol" id="pSymbol">$SYMBOL</div>
@@ -516,11 +517,12 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
 
 <footer>
   <p><strong>RoyaltyMint</strong> by alifuru · The Creator Royalty Ecosystem — Create. Earn. Grow. Live on Solana <strong>devnet + mainnet</strong>: try free on devnet (no real-world value), launch for real on mainnet (real SOL, permanent). Program not yet independently audited. Nothing here is financial advice.</p>
-  <p>Founder: <a href="https://x.com/CrisyeHet93" target="_blank" rel="noopener">𝕏 @CrisyeHet93</a> · Discord @elcriscuy · <a href="docs.html">Documentation</a> · <a href="whitepaper.html">Whitepaper</a> · <a href="compare.html">Comparison Tool</a> · <a href="blueprint.pdf">Blueprint (PDF)</a></p>
+  <p>Founder: <a href="https://x.com/CrisyeHet93" target="_blank" rel="noopener">𝕏 @CrisyeHet93</a> · Discord @elcriscuy · <a href="docs.html">Documentation</a> · <a href="whitepaper.html">Whitepaper</a> · <a href="compare.html">Comparison Tool</a> · <a href="blueprint.html">Blueprint (PDF)</a></p>
 </footer>
 
 <div class="modal-backdrop" id="modalBackdrop" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal token-detail" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-label="Token Detail">
+    <span class="modal-eyebrow">Token Detail</span>
     <button class="modal-close" id="modalClose" aria-label="Close">✕</button>
     <div id="modalContent"></div>
   </div>

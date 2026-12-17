@@ -68,8 +68,8 @@ Verified genesis proof (devnet): mint `BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYo
 | 5 | Community: Discord + Telegram (links coming from the founder) | 📋 Planned |
 | 6 | Global listing indexer + IPFS image upload | 📋 Planned |
 | 7 | Independent security audit of the market program | 📋 Planned |
-| 8 | Mainnet market + liquidity | 📋 Planned |
-| 9 | Colosseum Eternal sprint — start by 20 Mar 2027, weekly progress videos | 📋 Planned |
+| 8 | Colosseum Eternal sprint — start by 20 Mar 2027, weekly progress videos | 📋 Planned |
+| 9 | Mainnet market — AMM program deployment funded by proven traction / award, after Colosseum, not before | 📋 Planned |
 
 ---
 

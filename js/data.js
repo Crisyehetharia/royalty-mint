@@ -1,4 +1,4 @@
-// RoyaltyMint is LIVE on Solana devnet AND mainnet — no demo data.
+// RoyaltyMint is LIVE on Solana devnet AND mainnet.
 // Network toggle in the header (default Devnet): devnet = free trial with
 // faucet SOL, mainnet = real SOL, permanent tokens, explicit confirmation.
 // Token listing = genesis mint (devnet only) + tokens created from this

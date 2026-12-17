@@ -242,3 +242,36 @@ footer a{color:#c4b5fd;font-weight:700}
   .compare{overflow-x:auto}
   .hero-stats{gap:1.4rem}
 }
+
+/* --- polish: Gempump table / Earnings / SolMint wizard / Nexum dashboard --- */
+.trend-wrap{margin-bottom:1.1rem;padding:1.1rem}
+.trend-scroll{overflow-x:auto}
+.trend-table{width:100%;border-collapse:collapse;min-width:640px;font-size:.92rem}
+.trend-table th{color:var(--muted);text-align:right;padding:.55rem .7rem;border-bottom:1px solid var(--border);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em}
+.trend-table th:first-child{text-align:left}
+.trend-table td{padding:.7rem;border-bottom:1px solid rgba(43,33,96,.6);text-align:right;white-space:nowrap}
+.trend-table td:first-child{text-align:left}
+.trend-table tbody tr{cursor:pointer}
+.trend-table tbody tr:hover{background:rgba(139,92,255,.1)}
+.trend-proj{display:flex;align-items:center;gap:.7rem}
+.trend-proj img,.trend-proj .token-img{width:38px;height:38px;border-radius:50%;font-size:1.15rem}
+.pct-up{color:var(--green);font-weight:900}.pct-down{color:var(--red);font-weight:900}.pct-none{color:var(--muted)}
+.earn-tabs{display:flex;gap:1.4rem;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:.7rem;margin-bottom:1.1rem;color:var(--muted);font-weight:700;font-size:.92rem}
+.earn-tabs .is-active{color:var(--accent2);border-bottom:2px solid var(--accent2);padding-bottom:.7rem;margin-bottom:-.75rem}
+.earn-hero{display:flex;justify-content:space-between;align-items:center;gap:1.2rem;flex-wrap:wrap;background:radial-gradient(600px 220px at 90% 0,rgba(34,211,238,.18),transparent 60%),linear-gradient(160deg,var(--card2),var(--card))}
+.earn-label{color:var(--muted);font-size:.78rem;font-weight:900;letter-spacing:.12em}
+.earn-balance{font-size:clamp(2rem,6vw,3.2rem);font-weight:950;letter-spacing:-.03em;margin:.3rem 0;word-break:break-word}
+.btn-withdraw{background:linear-gradient(90deg,var(--accent2),#0891b2);color:#04222b;border:none;font-size:1.05rem;padding:.9rem 1.8rem;border-radius:12px;box-shadow:0 8px 28px rgba(34,211,238,.35)}
+.auth-toggle{display:flex!important;justify-content:space-between;align-items:center;gap:1rem;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:.9rem 1rem;cursor:pointer}
+.auth-toggle small{display:block;color:var(--muted);font-weight:400;margin-top:.25rem}
+.auth-toggle input{width:52px;height:28px;accent-color:var(--accent);flex-shrink:0;cursor:pointer}
+.market-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem;margin:1.2rem 0}
+.market-card{background:linear-gradient(160deg,rgba(76,29,149,.55),var(--card));border:1px solid var(--border);border-radius:var(--radius);padding:1.1rem;cursor:pointer}
+.market-card:hover{border-color:var(--accent)}
+.market-card .mc-head{display:flex;justify-content:space-between;gap:.6rem;align-items:center}
+.market-card strong{font-size:1.25rem}
+.price-panel{display:flex;flex-direction:column}
+.price-row{display:flex;justify-content:space-between;gap:1rem;padding:.65rem .2rem;border-bottom:1px dashed var(--border);cursor:pointer;flex-wrap:wrap}
+.price-row:hover{background:rgba(139,92,255,.08)}
+.dash-side{background:linear-gradient(180deg,#1b0f3d,#0d0a24)}
+@media(max-width:640px){.earn-hero{flex-direction:column;align-items:stretch}.btn-withdraw{width:100%}}

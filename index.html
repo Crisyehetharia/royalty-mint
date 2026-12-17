@@ -98,6 +98,7 @@
             <div class="stat-card"><span>⇄ Pool volume</span><strong id="dVolume">—</strong><small>real trades, SOL</small></div>
             <div class="stat-card"><span>👥 Top holders</span><strong id="dHolders">—</strong><small>across listed tokens</small></div>
           </div>
+          <div class="market-row" id="dashMarketCards"><p class="hint">Loading global market cards from on-chain pools…</p></div>
           <div class="dash-cols">
             <div class="card">
               <div class="chart-head"><strong>Royalty &amp; trade activity</strong><span id="dashChartStatus">from real pool trades</span></div>
@@ -111,6 +112,10 @@
               <a class="btn btn-primary btn-block" href="#revenue" style="text-align:center">Claim Fees</a>
               <p class="hint center" id="dClaimedNote"></p>
             </div>
+          </div>
+          <div class="card" style="margin-top:1rem">
+            <div class="chart-head"><strong>🌍 Global token prices</strong><span>bonding-curve pools · real RPC</span></div>
+            <div id="dashPricePanel" class="price-panel"><p class="hint">Loading prices from on-chain pools…</p></div>
           </div>
         </div>
         <div class="dash-panel" id="dash-mytokens" hidden>
@@ -174,6 +179,14 @@
       <button class="exp-tab" data-sort="volume">📈 Highest Volume</button>
       <button class="exp-tab" data-sort="royalty">👑 Top Royalty</button>
     </div>
+    <div class="trend-wrap card">
+      <div class="chart-head"><strong>🔥 Trending</strong><span>global pools · % from real trade price history</span></div>
+      <div class="trend-scroll"><table class="trend-table">
+        <thead><tr><th>Project</th><th>Market Cap</th><th>1H</th><th>6H</th><th>24H</th><th>TXN</th><th>Age</th></tr></thead>
+        <tbody id="trendBody"><tr><td colspan="7" class="hint">Loading global pools from chain…</td></tr></tbody>
+      </table></div>
+      <p class="hint">Market cap in SOL from pool price × on-chain supply. “—” means not enough real trade history yet — never invented.</p>
+    </div>
     <div class="grid" id="tokenGrid"></div>
     <p class="empty" id="emptyState" hidden>No tokens match your search. Create the first one below 👇</p>
     <p class="empty" id="noTokensState" hidden>No tokens on this network yet. Create the first one below and open its pool to go public 🌍</p>
@@ -210,14 +223,34 @@
           <label>Metadata / image URI (optional)
             <input type="url" id="fUri" maxlength="200" placeholder="https://… (stored on-chain)">
           </label>
+          <label>Tags (comma separated, stored on-chain)
+            <input type="text" id="fTags" maxlength="80" placeholder="e.g. community, creator, solana">
+          </label>
+          <div class="fee-sim"><h4>🔗 Add Social Links</h4>
+            <p class="hint" style="margin-bottom:.7rem">Stored in on-chain token metadata — visible to every wallet and explorer.</p>
+            <label>Website<input type="url" id="fWebsite" maxlength="120" placeholder="https://…"></label>
+            <label>X / Twitter<input type="url" id="fTwitter" maxlength="120" placeholder="https://x.com/yourhandle"></label>
+            <label>Discord<input type="url" id="fDiscord" maxlength="120" placeholder="https://discord.gg/invite"></label>
+            <label>Telegram<input type="url" id="fTelegram" maxlength="120" placeholder="https://t.me/yourchannel"></label>
+          </div>
         </fieldset>
 
         <fieldset class="wizard-pane" data-pane="2" hidden>
           <legend>2 · Token Economics</legend>
           <label>Total supply
             <input type="number" id="fSupply" min="1" value="1000000">
-            <span class="hint">Minted in full to your wallet. Decimals: 6 (fixed). Mint authority stays with your wallet — revoke options are on the roadmap, not hidden.</span>
+            <span class="hint">Minted in full to your wallet in the creation transaction.</span>
           </label>
+          <label>Decimals
+            <input type="number" id="fDecimals" min="0" max="9" value="6">
+            <span class="hint">Most creator tokens use 6. This is permanent on-chain.</span>
+          </label>
+          <div class="fee-sim"><h4>🔐 Authorities</h4>
+            <p class="hint" style="margin-bottom:.7rem">Revoking is permanent and happens in the same creation transaction — no extra platform fee.</p>
+            <label class="auth-toggle"><span><strong>Revoke Mint Authority</strong><small>No one can mint new tokens after creation. Supply becomes fixed forever.</small></span><input type="checkbox" id="revokeMint"></label>
+            <label class="auth-toggle"><span><strong>Revoke Freeze Authority</strong><small>Already none: RoyaltyMint creates mints with no freeze authority, so no one can freeze holders.</small></span><input type="checkbox" checked disabled></label>
+            <label class="auth-toggle"><span><strong>Revoke Update Authority</strong><small>Metadata (name, symbol, links) can never be changed after creation.</small></span><input type="checkbox" id="revokeUpdate"></label>
+          </div>
           <div class="fee-sim">
             <h4>What this means</h4>
             <p id="econSummary">1,000,000 tokens, 6 decimals, full supply to your wallet in the same transaction.</p>
@@ -278,6 +311,14 @@
           <li><span>Standard</span><strong>Token-2022 TransferFee + Metadata</strong></li>
           <li><span>Network</span><strong id="pNetwork">Solana DEVNET</strong></li>
         </ul>
+        <ul class="preview-list">
+          <li><span>Base creation (rent + fees, est.)</span><strong>≈0.02–0.05 SOL</strong></li>
+          <li><span>Revoke authorities (same tx)</span><strong>+0 SOL</strong></li>
+          <li><span>Social links in metadata</span><strong>+0 SOL</strong></li>
+          <li><span>RoyaltyMint platform fee</span><strong>None today</strong></li>
+          <li><span>Total estimate</span><strong id="pCostTotal">≈0.02–0.05 SOL</strong></li>
+          <li><span>Authorities</span><strong id="pAuthorities">Mint + update: your wallet · Freeze: none</strong></li>
+        </ul>
         <div class="fee-sim">
           <h4>How you earn</h4>
           <p>Every transfer withholds your fee inside the recipient account. Harvest + withdraw it anytime from the Revenue Dashboard — signed by your wallet.</p>
@@ -289,10 +330,17 @@
   <!-- ===== Creator Revenue Dashboard ===== -->
   <section id="revenue" class="section">
     <div class="section-head"><h2>💰 Creator Revenue Dashboard</h2><span class="live-tag">Withheld fees · claim on-chain</span></div>
+    <div class="earn-tabs" aria-hidden="true"><span>Overview</span><span>Creations</span><span>Royalties</span><span>Analytics</span><span class="is-active">$ Earnings</span><span>Settings</span></div>
+    <div class="earn-hero card">
+      <div><span class="earn-label">AVAILABLE BALANCE · CLAIMABLE ROYALTIES</span>
+      <div class="earn-balance" id="earnBalance">—</div>
+      <p class="hint" id="earnNote">Connect the creator wallet to scan withheld transfer fees on-chain.</p></div>
+      <button class="btn btn-withdraw" id="earnWithdrawBtn">Withdraw / Claim ↗</button>
+    </div>
     <div class="stat-grid stat-grid-3">
-      <div class="stat-card"><span>Total accumulated (claimable now)</span><strong id="revAccumulated">—</strong><small>withheld in holder accounts + mint</small></div>
-      <div class="stat-card"><span>Available to withdraw</span><strong id="revAvailable">—</strong><small>where your wallet is withdraw authority</small></div>
-      <div class="stat-card"><span>Total withdrawn (this browser)</span><strong id="revWithdrawn">0</strong><small>claims recorded locally with tx links</small></div>
+      <div class="stat-card"><span>TOTAL EARNED</span><strong id="revAccumulated">—</strong><small>claimable now + already withdrawn</small></div>
+      <div class="stat-card"><span>PENDING</span><strong id="revAvailable">—</strong><small>withheld, ready to harvest + withdraw</small></div>
+      <div class="stat-card"><span>THIS MONTH</span><strong id="revWithdrawn">0</strong><small>withdrawn this month (claims in this browser)</small></div>
     </div>
     <div class="dash-cols">
       <div class="card">
@@ -304,7 +352,7 @@
         <div class="chart-head"><strong>Claim royalties</strong><span id="revStatus">connect creator wallet</span></div>
         <div id="revList" class="rev-list"><p class="hint">Connect the wallet that created your token. We scan holder accounts for withheld fees on-chain — no invented balances.</p></div>
         <button class="btn btn-ghost btn-block" id="revRefresh" style="margin-top:.8rem">↻ Rescan withheld fees</button>
-        <h3 style="margin:1.2rem 0 .6rem">Recent activity</h3>
+        <h3 style="margin:1.2rem 0 .6rem">Recent Transactions</h3>
         <div id="revActivity" class="plugin-out" style="max-height:180px"></div>
       </div>
     </div>

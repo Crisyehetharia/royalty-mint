@@ -14,12 +14,13 @@ import {
   getAssociatedTokenAddressSync, createMintToInstruction,
   getMint, getTransferFeeConfig, getTokenMetadata,
   unpackAccount, getTransferFeeAmount,
+  AuthorityType, createSetAuthorityInstruction,
   createHarvestWithheldTokensToMintInstruction,
   createWithdrawWithheldTokensFromMintInstruction,
 } from "@solana/spl-token";
 import {
   createInitializeInstruction as createInitializeMetadataInstruction,
-  createUpdateFieldInstruction, pack as packMetadata,
+  createUpdateFieldInstruction, createUpdateAuthorityInstruction, pack as packMetadata,
 } from "@solana/spl-token-metadata";
 
 const NETWORKS = {
@@ -272,12 +273,65 @@ function renderGrid() {
   if ($("statPools")) $("statPools").textContent = net().isMainnet ? "0" : tokens.filter((t) => t.pool).length;
   if ($("statVolume")) $("statVolume").textContent = tokens.reduce((sum, t) => sum + (t.volume || 0), 0).toFixed(3);
   drawSparklines();
+  renderTrendTable(list);
+  renderNexumPanels();
   renderMyTokens();
   const tick = tokens.length
     ? tokens.map((t) =>
         `<span>$${esc(t.symbol)} <b>${t.fee == null ? "" : t.fee.toFixed(1) + "% creator fee"}</b> · ${net().label.toLowerCase()}</span>`).join("")
     : `<span>No ${net().label.toLowerCase()} tokens yet — <b>create the first one and open its pool to go public</b></span>`;
   $("tickerTrack").innerHTML = tick + tick;
+}
+function pctChange(t, hours) {
+  const trades = (t.trades || []).filter((x) => x.price > 0);
+  if (trades.length < 2) return null;
+  const latest = trades[trades.length - 1];
+  const cutoff = latest.time - hours * 3600;
+  const before = [...trades].reverse().find((x) => x.time <= cutoff);
+  if (!before || before === latest) return null; // not enough real history
+  return (latest.price / before.price - 1) * 100;
+}
+const pctCell = (v) => v == null ? '<span class="pct-none">—</span>'
+  : `<span class="${v >= 0 ? "pct-up" : "pct-down"}">${v >= 0 ? "+" : ""}${v.toFixed(2)}%</span>`;
+function ageLabel(t) {
+  const start = t.createdAt ? t.createdAt / 1000 : (t.trades?.[0]?.time || 0);
+  if (!start) return "—";
+  const s = Math.max(0, Date.now() / 1000 - start);
+  if (s < 3600) return Math.max(1, Math.round(s / 60)) + "m";
+  if (s < 86400) return Math.round(s / 3600) + "h";
+  return Math.round(s / 86400) + "d";
+}
+function renderTrendTable(list) {
+  const body = $("trendBody"); if (!body) return;
+  body.innerHTML = list.length ? list.map((t) => `<tr data-mint="${esc(t.mint)}">
+    <td><div class="trend-proj">${t.image ? `<img src="${esc(t.image)}" alt="">` : '<div class="token-img">👑</div>'}
+      <div><strong>${esc(t.name || short(t.mint))}</strong> ${t.global ? '<span class="global-pill">🌍</span>' : '<span class="local-pill">📍</span>'}<br><span class="hint">$${esc(t.symbol || "—")} · fee ${t.fee == null ? "…" : t.fee.toFixed(1) + "%"}</span></div></div></td>
+    <td>${t.price != null && t.supply ? (t.price * t.supply).toFixed(4) + " SOL" : "—"}</td>
+    <td>${pctCell(pctChange(t, 1))}</td><td>${pctCell(pctChange(t, 6))}</td><td>${pctCell(pctChange(t, 24))}</td>
+    <td>${t.trades ? t.trades.length : "…"}</td><td>${ageLabel(t)}</td></tr>`).join("")
+    : '<tr><td colspan="7" class="hint">No tokens match — create the first one and open its pool to go public 🌍</td></tr>';
+  body.querySelectorAll("tr[data-mint]").forEach((row) =>
+    row.addEventListener("click", () => openModal(tokens.find((t) => t.mint === row.dataset.mint))));
+}
+function renderNexumPanels() {
+  const cards = $("dashMarketCards"), panel = $("dashPricePanel");
+  const pooled = tokens.filter((t) => t.pool && t.price != null)
+    .sort((a, b) => (b.volume || 0) - (a.volume || 0));
+  if (cards) cards.innerHTML = pooled.length ? pooled.slice(0, 3).map((t) => {
+    const pct = pctChange(t, 24);
+    return `<article class="market-card" data-mint="${esc(t.mint)}">
+      <div class="mc-head"><span>👑 $${esc(t.symbol || "—")}</span>${pctCell(pct)}</div>
+      <strong>${fmtPrice(t.price)} SOL</strong>
+      <div class="hint">mcap ${t.supply ? (t.price * t.supply).toFixed(4) : "—"} SOL · vol ${(t.volume || 0).toFixed(4)} SOL · fee ${t.fee == null ? "…" : t.fee.toFixed(1) + "%"}</div>
+      <canvas class="spark" data-spark="${esc(t.mint)}" width="440" height="44" aria-hidden="true"></canvas></article>`;
+  }).join("") : '<p class="hint">No live pools on this network yet — market cards appear from real pool prices.</p>';
+  if (panel) panel.innerHTML = pooled.length ? pooled.map((t) => `<div class="price-row" data-mint="${esc(t.mint)}">
+      <span><strong>$${esc(t.symbol || "—")}</strong> <span class="hint">${esc(t.name || "")}</span></span>
+      <span>${fmtPrice(t.price)} SOL ${pctCell(pctChange(t, 24))} <span class="hint">24H</span></span></div>`).join("")
+    : '<p class="hint">No global pool prices yet on this network.</p>';
+  document.querySelectorAll("#dashMarketCards [data-mint], #dashPricePanel [data-mint]").forEach((el) =>
+    el.addEventListener("click", () => openModal(tokens.find((t) => t.mint === el.dataset.mint))));
+  drawSparklines();
 }
 $("searchInput").addEventListener("input", renderGrid);
 $("sortSelect").addEventListener("change", renderGrid);
@@ -489,12 +543,15 @@ function updatePreview() {
   const amt = Math.max(0, Number($("simAmount").value) || 0);
   const cut = (amt * fee) / 100;
   const econ = $("econSummary");
-  if (econ) econ.textContent = `${fmt(Math.max(0, Number($("fSupply").value) || 0))} tokens, 6 decimals, full supply to your wallet in the same transaction.`;
+  const dec = Math.min(9, Math.max(0, Math.floor(Number($("fDecimals")?.value ?? 6)) || 0));
+  if (econ) econ.textContent = `${fmt(Math.max(0, Number($("fSupply").value) || 0))} tokens, ${dec} decimals, full supply to your wallet in the same transaction.`;
+  const auth = $("pAuthorities");
+  if (auth) auth.textContent = `Mint: ${$("revokeMint")?.checked ? "revoked at creation (fixed supply)" : "your wallet"} · Update: ${$("revokeUpdate")?.checked ? "revoked at creation (immutable)" : "your wallet"} · Freeze: none`;
   updateReview?.();
   $("simResult").innerHTML =
     `Receiver gets <strong>${fmt(Math.round(amt - cut))}</strong> · You earn <strong>${fmt(Math.round(cut))}</strong> automatically.`;
 }
-["fName", "fSymbol", "fDesc", "fFee", "fSupply", "simAmount"].forEach((id) =>
+["fName", "fSymbol", "fDesc", "fFee", "fSupply", "simAmount", "fDecimals", "fTags", "fWebsite", "fTwitter", "fDiscord", "fTelegram", "revokeMint", "revokeUpdate"].forEach((id) =>
   $(id).addEventListener("input", updatePreview));
 $("fImage").addEventListener("change", (e) => {
   const file = e.target.files[0];
@@ -536,6 +593,12 @@ $("createForm").addEventListener("submit", async (e) => {
   const uri = $("fUri").value.trim();
   const feePct = Number($("fFee").value);
   const supply = Math.floor(Number($("fSupply").value) || 0);
+  const decimals = Math.min(9, Math.max(0, Math.floor(Number($("fDecimals")?.value ?? 6)) || 0));
+  const socials = [["website", $("fWebsite")?.value.trim()], ["twitter", $("fTwitter")?.value.trim()],
+    ["discord", $("fDiscord")?.value.trim()], ["telegram", $("fTelegram")?.value.trim()],
+    ["tags", $("fTags")?.value.trim()]].filter(([, v]) => v);
+  for (const [k, v] of socials) if (k !== "tags" && !/^https:\/\//.test(v)) { toast(`${k} link must start with https://`); return; }
+  const revokeMint = !!$("revokeMint")?.checked, revokeUpdate = !!$("revokeUpdate")?.checked;
   if (!name || !symbol || supply < 1) { toast("Fill name, symbol and supply first."); return; }
 
   // Capture the network for the whole flow; toggle is locked while signing.
@@ -575,10 +638,11 @@ $("createForm").addEventListener("submit", async (e) => {
     const mintKeypair = Keypair.generate();
     const mint = mintKeypair.publicKey;
     const feeBasisPoints = Math.round(feePct * 100);
-    const maxFee = BigInt(Math.max(1, Math.round(supply * 0.01))) * 10n ** BigInt(DECIMALS); // cap 1% of supply per transfer
+    const maxFee = BigInt(Math.max(1, Math.round(supply * 0.01))) * 10n ** BigInt(decimals); // cap 1% of supply per transfer
+    const extraMeta = [...(desc ? [["description", desc]] : []), ...socials];
     const metadata = {
       updateAuthority: payer, mint, name, symbol, uri,
-      additionalMetadata: desc ? [["description", desc]] : [],
+      additionalMetadata: extraMeta,
     };
     const mintLen = getMintLen([ExtensionType.TransferFeeConfig, ExtensionType.MetadataPointer]);
     const metadataLen = TYPE_SIZE + LENGTH_SIZE + packMetadata(metadata).length;
@@ -592,17 +656,23 @@ $("createForm").addEventListener("submit", async (e) => {
       }),
       createInitializeTransferFeeConfigInstruction(mint, payer, payer, feeBasisPoints, maxFee, TOKEN_2022_PROGRAM_ID),
       createInitializeMetadataPointerInstruction(mint, payer, mint, TOKEN_2022_PROGRAM_ID),
-      createInitializeMintInstruction(mint, DECIMALS, payer, null, TOKEN_2022_PROGRAM_ID),
+      createInitializeMintInstruction(mint, decimals, payer, null, TOKEN_2022_PROGRAM_ID),
       createInitializeMetadataInstruction({
         programId: TOKEN_2022_PROGRAM_ID, metadata: mint,
         updateAuthority: payer, mint, mintAuthority: payer, name, symbol, uri,
       }),
-      ...(desc ? [createUpdateFieldInstruction({
+      ...extraMeta.map(([field, value]) => createUpdateFieldInstruction({
         programId: TOKEN_2022_PROGRAM_ID, metadata: mint,
-        updateAuthority: payer, field: "description", value: desc,
-      })] : []),
+        updateAuthority: payer, field, value,
+      })),
       createAssociatedTokenAccountInstruction(payer, ata, payer, mint, TOKEN_2022_PROGRAM_ID),
-      createMintToInstruction(mint, ata, payer, BigInt(supply) * 10n ** BigInt(DECIMALS), [], TOKEN_2022_PROGRAM_ID),
+      createMintToInstruction(mint, ata, payer, BigInt(supply) * 10n ** BigInt(decimals), [], TOKEN_2022_PROGRAM_ID),
+      // Authorities revoked in the SAME transaction, after minting supply.
+      ...(revokeMint ? [createSetAuthorityInstruction(mint, payer, AuthorityType.MintTokens, null, [], TOKEN_2022_PROGRAM_ID)] : []),
+      ...(revokeUpdate ? [createUpdateAuthorityInstruction({
+        programId: TOKEN_2022_PROGRAM_ID, metadata: mint,
+        oldAuthority: payer, newAuthority: null,
+      })] : []),
     );
 
     const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
@@ -622,7 +692,8 @@ $("createForm").addEventListener("submit", async (e) => {
     const created = {
       mint: mint.toBase58(), name, symbol, desc, image: imageDataUrl,
       creator: payer.toBase58(), createdAt: Date.now(),
-      fee: feePct, supply,
+      fee: feePct, supply, decimals, socials: Object.fromEntries(socials),
+      mintRevoked: revokeMint, updateRevoked: revokeUpdate,
     };
     saveLocalToken(created, n.lsKey);
     rebuildTokens();
@@ -1373,11 +1444,23 @@ async function claimRoyalties(entry, btn) {
 function renderRevenue() {
   const list = $("revList"); if (!list) return;
   const summary = royaltySummary();
-  $("revAccumulated").textContent = wallet ? (summary || "0") : "—";
-  $("revAvailable").textContent = wallet ? (summary || "0") : "—";
   const claims = loadClaims().filter((c) => c.network === networkKey);
-  $("revWithdrawn").textContent = claims.length
-    ? claims.map((c) => `${fmt(Math.round(c.amount * 1000) / 1000)} $${c.symbol}`).join(" · ") : "0";
+  const bySymbol = new Map();
+  for (const r of royaltyScan) bySymbol.set(r.token.symbol, (bySymbol.get(r.token.symbol) || 0) + r.withheld + r.mintWithheld);
+  for (const c of claims) bySymbol.set(c.symbol, (bySymbol.get(c.symbol) || 0) + c.amount);
+  const totalEarned = [...bySymbol.entries()].map(([s, v]) => `${fmt(Math.round(v * 1000) / 1000)} $${s}`).join(" · ");
+  const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
+  const monthClaims = claims.filter((c) => c.time >= monthStart.getTime());
+  const monthBy = new Map();
+  for (const c of monthClaims) monthBy.set(c.symbol, (monthBy.get(c.symbol) || 0) + c.amount);
+  $("earnBalance").textContent = wallet ? (summary || "0") : "—";
+  $("earnNote").textContent = wallet
+    ? (summary ? "Withheld royalties ready to harvest + withdraw to your wallet." : "No withheld royalties for this wallet on this network yet.")
+    : "Connect the creator wallet to scan withheld transfer fees on-chain.";
+  $("revAccumulated").textContent = wallet ? (totalEarned || "0") : "—";
+  $("revAvailable").textContent = wallet ? (summary || "0") : "—";
+  $("revWithdrawn").textContent = monthBy.size
+    ? [...monthBy.entries()].map(([s, v]) => `${fmt(Math.round(v * 1000) / 1000)} $${s}`).join(" · ") : "0";
   $("revStatus").textContent = wallet ? `wallet ${short(wallet.publicKey.toBase58())} · ${net().label}` : "connect creator wallet";
   if (!wallet) {
     list.innerHTML = `<p class="hint">Connect the wallet that created your token. We scan holder accounts for withheld fees on-chain — no invented balances.</p>`;
@@ -1460,6 +1543,13 @@ async function refreshDashboard(rescan = false) {
   renderRevenue();
 }
 $("revRefresh")?.addEventListener("click", () => refreshDashboard(true));
+$("earnWithdrawBtn")?.addEventListener("click", async (e) => {
+  if (!(await ensureWallet())) return;
+  await refreshDashboard(true);
+  const entry = royaltyScan.find((r) => r.withheld + r.mintWithheld > 0);
+  if (!entry) { toast("Nothing to withdraw yet — no withheld royalties found."); return; }
+  claimRoyalties(entry, e.currentTarget);
+});
 document.querySelectorAll(".dash-nav[data-dash]").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll(".dash-nav[data-dash]").forEach((x) => x.classList.toggle("is-active", x === b));
   document.querySelectorAll(".dash-panel").forEach((p) => (p.hidden = p.id !== "dash-" + b.dataset.dash));
@@ -1483,7 +1573,9 @@ function updateReview() {
   el.innerHTML = `
     <li><span>Name</span><strong>${esc($("fName").value.trim() || "—")}</strong></li>
     <li><span>Symbol</span><strong>$${esc(($("fSymbol").value.trim() || "—").toUpperCase())}</strong></li>
-    <li><span>Supply</span><strong>${fmt(Math.max(0, Number($("fSupply").value) || 0))} · 6 decimals</strong></li>
+    <li><span>Supply</span><strong>${fmt(Math.max(0, Number($("fSupply").value) || 0))} · ${Math.min(9, Math.max(0, Math.floor(Number($("fDecimals")?.value ?? 6)) || 0))} decimals</strong></li>
+    <li><span>Authorities</span><strong>Mint ${$("revokeMint")?.checked ? "revoked (fixed supply)" : "kept"} · Freeze none · Update ${$("revokeUpdate")?.checked ? "revoked (immutable)" : "kept"}</strong></li>
+    <li><span>Social links on-chain</span><strong>${["fWebsite","fTwitter","fDiscord","fTelegram"].filter((id) => $(id)?.value.trim()).length} link(s)</strong></li>
     <li><span>Creator royalty</span><strong>${fee.toFixed(1)}% per transfer</strong></li>
     <li><span>Fee + withdraw authority</span><strong>Your wallet</strong></li>
     <li><span>Network</span><strong>Solana ${net().label.toUpperCase()}${net().isMainnet ? " — real SOL, permanent" : " — free trial"}</strong></li>

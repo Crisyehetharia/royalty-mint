@@ -39,7 +39,21 @@ const NETWORKS = {
 // Always start on devnet: mainnet spends real SOL and must be chosen
 // deliberately every visit.
 let networkKey = "devnet";
-let connection = new Connection(NETWORKS.devnet.rpc, "confirmed");
+/* Hard timeout on every RPC HTTP request: a hung public RPC must never
+   freeze the page. AbortController aborts the fetch after 9s. */
+const RPC_TIMEOUT_MS = 9000;
+function rpcFetch(url, opts = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(new Error("RPC timeout")), RPC_TIMEOUT_MS);
+  const upstream = opts.signal;
+  if (upstream) {
+    if (upstream.aborted) ctrl.abort(upstream.reason);
+    else upstream.addEventListener("abort", () => ctrl.abort(upstream.reason), { once: true });
+  }
+  return fetch(url, { ...opts, signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+const makeConnection = (rpc) => new Connection(rpc, { commitment: "confirmed", fetch: rpcFetch });
+let connection = makeConnection(NETWORKS.devnet.rpc);
 const net = () => NETWORKS[networkKey];
 const explorerAddress = (mint) => `https://explorer.solana.com/address/${mint}${net().explorerSuffix}`;
 const explorerTx = (sig) => `https://explorer.solana.com/tx/${sig}${net().explorerSuffix}`;
@@ -48,6 +62,18 @@ const GENESIS_MINT = "BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59"; // devnet o
 // Mainnet trading stays disabled until the program is deployed there.
 const MARKET_PROGRAM_ID = "EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9";
 const DECIMALS = 6;
+/* ALL shared mutable state up-front. Top-level init runs mid-file; any
+   `let` declared below it is in the temporal dead zone when init (or an
+   early click) reads it, and that ReferenceError kills every listener
+   registered after the crash point. Never move these down. */
+let royaltyScan = [];
+let globalSeq = 0;
+let globalLoading = false;
+let dashSeq = 0;
+let chartSeq = 0;
+let wizStep = 1;
+let tradeSide = "buy";
+const fmtPrice = (v) => v >= 0.001 ? v.toFixed(6) : v.toExponential(2);
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString("en-US");
@@ -87,10 +113,13 @@ function friendlyError(e) {
   return "Something went wrong talking to Solana RPC. Please retry in a few seconds.";
 }
 const isRetryableRpc = (e) => /429|too many requests|rate.?limit|failed to fetch|networkerror|load failed|timeout|502|503|504/i.test(String(e?.message || e || ""));
-async function rpcRetry(fn, attempts = 3) {
+function withTimeout(promise, ms = RPC_TIMEOUT_MS + 1000) {
+  return Promise.race([promise, sleep(ms).then(() => { throw new Error("RPC timeout"); })]);
+}
+async function rpcRetry(fn, attempts = 2) {
   let lastErr;
   for (let i = 0; i < attempts; i++) {
-    try { return await fn(); } catch (e) {
+    try { return await withTimeout(fn()); } catch (e) {
       lastErr = e;
       if (!isRetryableRpc(e) || i === attempts - 1) throw e;
       await sleep(700 * 2 ** i + Math.random() * 400); // backoff + jitter
@@ -125,7 +154,7 @@ async function cachedRpc(key, ttlMs, loader, label) {
   const run = (async () => {
     setRpcLoading(true, label);
     try {
-      const data = await rpcRetry(loader);
+      const data = await withTimeout(rpcRetry(loader), (RPC_TIMEOUT_MS + 1000) * 2 + 2000);
       cacheStore(key, data);
       return data;
     } catch (e) {
@@ -550,7 +579,6 @@ function closeModal() { $("modalBackdrop").hidden = true; }
 // Real data only: recent signatures for the mint, parsed token-balance
 // changes for this mint = tokens moved per transaction. No pool exists,
 // so there is no market price to chart — candles aggregate transfer volume.
-let chartSeq = 0;
 async function loadActivityChart(t) {
   const seq = ++chartSeq, conn = connection, key = networkKey;
   const status = () => $("chartStatus");
@@ -685,8 +713,8 @@ function applyNetworkUI() {
   if ($("setProgramLabel")) $("setProgramLabel").textContent = n.isMainnet
     ? "Market program (devnet only — mainnet after Colosseum)" : "Market program (devnet)";
   $("tokensHint").innerHTML = n.isMainnet
-    ? `🌍 <strong>Global listing is on-chain:</strong> on devnet every token with a RoyaltyMint pool is public to all visitors, read straight from the market program — no backend. The market program is not on mainnet yet, so mainnet tokens below are <em>this browser only</em> (📍 LOCAL) until the mainnet market ships after Colosseum. Supply and fee are read live from mainnet RPC.`
-    : `🌍 <strong>Global listing, no backend:</strong> every token with a RoyaltyMint pool is read live from the market program on-chain (<code>getProgramAccounts</code>) — visible to <em>every</em> visitor, any browser. 📍 LOCAL tokens were created in this browser and have no pool yet: <strong>creating a pool = publishing globally</strong>.`;
+    ? `🌍 <strong>Global listing is on-chain:</strong> on devnet every token with a RoyaltyMint pool is public to all visitors, read via the RoyaltyMint Node.js API from the market program. The market program is not on mainnet yet, so mainnet tokens below are <em>this browser only</em> (📍 LOCAL) until the mainnet market ships after Colosseum. Supply and fee are read live from mainnet RPC.`
+    : `🌍 <strong>Global listing via RoyaltyMint API + on-chain pools:</strong> every token with a RoyaltyMint pool is read live from the market program on-chain (<code>getProgramAccounts</code>) — visible to <em>every</em> visitor, any browser. 📍 LOCAL tokens were created in this browser and have no pool yet: <strong>creating a pool = publishing globally</strong>.`;
   $("createTag").textContent = `Real ${lower} transaction`;
   $("createBtn").textContent = `Create token on ${lower}`;
   $("createStatus").textContent = n.isMainnet
@@ -702,12 +730,10 @@ function applyNetworkUI() {
 function switchNetwork(key) {
   if (!NETWORKS[key] || key === networkKey) return;
   networkKey = key;
-  connection = new Connection(net().rpc, "confirmed");
+  connection = makeConnection(net().rpc);
   globalTokens = []; globalSource = null; royaltyScan = [];
-  rebuildTokens();
-  applyNetworkUI();
-  renderGrid();
-  loadGlobalTokens();
+  try { rebuildTokens(); applyNetworkUI(); renderGrid(); } catch (e) { console.error("network switch render", e); }
+  loadGlobalTokens().catch(() => { globalLoading = false; try { renderGrid(); } catch {} });
   refreshBalance();
   refreshDashboard?.();
   toast(net().isMainnet
@@ -761,11 +787,11 @@ $("fImage").addEventListener("change", (e) => {
   reader.onload = () => { imageDataUrl = reader.result; $("pImage").src = imageDataUrl; };
   reader.readAsDataURL(file);
 });
-updatePreview();
-rebuildTokens();
-applyNetworkUI();
-renderGrid();
-loadGlobalTokens();
+/* UI init first, data last, each step guarded: an RPC failure (or any
+   render hiccup) must never prevent the listeners below from attaching. */
+try { updatePreview(); } catch (e) { console.error("preview init", e); }
+try { rebuildTokens(); applyNetworkUI(); renderGrid(); } catch (e) { console.error("listing init", e); }
+loadGlobalTokens().catch((e) => { globalLoading = false; try { renderGrid(); } catch {} toast(friendlyError(e), 6000); });
 
 /* ---------- create token: real transaction on the selected network ---------- */
 async function pollConfirm(signature, lastValidBlockHeight, conn = connection) {
@@ -922,7 +948,7 @@ $("createForm").addEventListener("submit", async (e) => {
       </div>`;
     res.innerHTML += n.isMainnet
       ? `<p class="hint" style="margin-top:.8rem">📍 This mainnet token is on-chain and permanent, but its listing here is <strong>local to this browser</strong>: the RoyaltyMint market program is not deployed to mainnet yet (roadmap step 9, after Colosseum). On devnet, opening a pool publishes a token globally today.</p>`
-      : `<div class="mint-box" style="margin-top:1rem"><span>🌍 Go public</span><p class="hint" style="margin:.4rem 0">Right now $${esc(symbol)} is 📍 <strong>local to this browser</strong>. <strong>Creating its pool publishes it globally</strong> — every visitor will see it in the Explorer, read from the chain, no backend.</p><button class="btn btn-primary btn-block" id="publishPoolBtn">Create pool &amp; go public 🌍</button></div>`;
+      : `<div class="mint-box" style="margin-top:1rem"><span>🌍 Go public</span><p class="hint" style="margin:.4rem 0">Right now $${esc(symbol)} is 📍 <strong>local to this browser</strong>. <strong>Creating its pool publishes it globally</strong> — every visitor will see it in the Explorer via the RoyaltyMint API.</p><button class="btn btn-primary btn-block" id="publishPoolBtn">Create pool &amp; go public 🌍</button></div>`;
     $("publishPoolBtn")?.addEventListener("click", () => {
       const t = tokens.find((x) => x.mint === created.mint) || created;
       openModal(t);
@@ -1021,8 +1047,26 @@ async function fetchGlobalPools(conn = connection) {
     .filter(Boolean);
   return { pools, source: "program-history" };
 }
-let globalSeq = 0;
-let globalLoading = false;
+
+async function fetchGlobalPoolsViaApi(key) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9000);
+  try {
+    const r = await fetch(`/api/tokens?network=${key}`, { signal: ctrl.signal, headers: { accept: "application/json" } });
+    if (!r.ok) throw new Error(`API ${r.status}`);
+    const j = await r.json();
+    const list = j.tokens || j.data || [];
+    if (!Array.isArray(list)) throw new Error("API shape");
+    return { source: "royaltymint-api", pools: list.map((t) => ({
+      mint: t.mint, creator: t.creator || t.pool?.creator || null,
+      price: t.priceSol ?? t.price ?? t.pool?.price ?? null,
+      solReserve: t.liquiditySol ?? t.pool?.solReserve ?? null,
+      tokenReserve: t.pool?.tokenReserve ?? null,
+      name: t.name || null, symbol: t.symbol || null,
+      feeBps: t.feeBps ?? t.fee?.bps ?? null, supply: t.supply ?? null,
+    })).filter((p) => p.mint) };
+  } finally { clearTimeout(timer); }
+}
 async function loadGlobalTokens() {
   const seq = ++globalSeq, conn = connection, key = networkKey;
   if (NETWORKS[key].isMainnet) {
@@ -1044,13 +1088,14 @@ async function loadGlobalTokens() {
   globalLoading = true; renderGrid();
   try {
     const { pools, source } = await cachedRpc(`global-pools:${key}`, 60_000,
-      () => fetchGlobalPools(conn), "Loading global tokens…");
+      async () => { try { return await fetchGlobalPoolsViaApi(key); } catch { return fetchGlobalPools(conn); } },
+      "Loading global tokens…");
     if (seq !== globalSeq || key !== networkKey) return;
     globalSource = source;
     if (pools.length || !globalTokens.length) {
       globalTokens = pools.map((pool) => ({
-        mint: pool.mint, name: null, symbol: null, desc: "", image: "",
-        creator: pool.creator, createdAt: 0, fee: null, supply: null,
+        mint: pool.mint, name: pool.name || null, symbol: pool.symbol || null, desc: "", image: "",
+        creator: pool.creator, createdAt: 0, fee: pool.feeBps != null ? pool.feeBps / 100 : null, supply: pool.supply ?? null,
         global: true, pool, price: pool.price,
       }));
     } // empty refresh while we had data = RPC hiccup; keep showing old listing
@@ -1089,9 +1134,7 @@ async function fetchTrades(mintStr, conn = connection, limit = 50) {
     return trades.filter((x) => Number.isFinite(x.time) && x.price > 0).sort((a, b) => a.time - b.time);
   }, "Loading trade history…");
 }
-const fmtPrice = (v) => v >= 0.001 ? v.toFixed(6) : v.toExponential(2);
 
-let tradeSide = "buy";
 async function loadMarket(t) {
   const box = $("tradeBox"); if (!box) return;
   if (net().isMainnet) {
@@ -1106,7 +1149,7 @@ async function loadMarket(t) {
     if (!pool) {
       box.innerHTML = `
         <strong>🏊 No liquidity pool yet for $${esc(t.symbol)} — 📍 local only</strong>
-        <p class="hint" style="margin:.5rem 0"><strong>Creating the pool publishes this token globally 🌍</strong>: the pool account lives on-chain under the RoyaltyMint program, so every visitor sees $${esc(t.symbol)} in the Explorer — any browser, no backend. Deposit tokens + a little devnet SOL; price starts on the curve and moves with every real trade. Creator transfer fee still applies to every trade.</p>
+        <p class="hint" style="margin:.5rem 0"><strong>Creating the pool publishes this token globally 🌍</strong>: the pool account lives on-chain under the RoyaltyMint program, so every visitor sees $${esc(t.symbol)} in the Explorer — any browser, via the RoyaltyMint API. Deposit tokens + a little devnet SOL; price starts on the curve and moves with every real trade. Creator transfer fee still applies to every trade.</p>
         <div class="trade-row"><input id="poolTokens" type="number" placeholder="Tokens to deposit" min="1"><input id="poolSol" type="number" placeholder="SOL (e.g. 0.1)" min="0" step="0.01"></div>
         <button class="btn btn-primary btn-block" id="createPoolBtn" style="margin-top:.7rem">Create pool &amp; go public 🌍</button>
         <p class="hint center" id="tradeStatus"></p>`;
@@ -1373,7 +1416,7 @@ function renderCommunityPlugins() {
   out.querySelectorAll("[data-plug-del]").forEach((b) => b.addEventListener("click", () => {
     list.splice(Number(b.dataset.plugDel), 1);
     localStorage.setItem(PLUGINS_KEY, JSON.stringify(list));
-    renderCommunityPlugins();
+    try { renderCommunityPlugins(); } catch (e) { console.error('plugins init', e); }
   }));
 }
 $("plugAddBtn")?.addEventListener("click", () => {
@@ -1409,7 +1452,7 @@ $("agentKeyBtn")?.addEventListener("click", async () => {
   const key = "rmk_" + [...crypto.getRandomValues(new Uint8Array(24))]
     .map((b) => b.toString(16).padStart(2, "0")).join("");
   localStorage.setItem(AGENT_KEY_HASH, await sha256Hex(key));
-  agentKeyStatus();
+  try { agentKeyStatus(); } catch (e) { console.error('agent init', e); }
   toast("Agent key generated — copy it now, shown once 🤖", 8000);
   const el = $("agentKeyStatus");
   el.innerHTML = `Your agent key (shown once, copy now): <code style="color:var(--accent);word-break:break-all">${esc(key)}</code><br>Only its hash is stored in this browser. Revoke anytime below.`;
@@ -1618,7 +1661,7 @@ const CLAIMS_KEY = "royalty-mint:claims:v1";
 function loadClaims() { try { return JSON.parse(localStorage.getItem(CLAIMS_KEY)) || []; } catch { return []; } }
 function saveClaim(c) { const l = loadClaims(); l.unshift(c); try { localStorage.setItem(CLAIMS_KEY, JSON.stringify(l)); } catch { /* full */ } }
 
-let royaltyScan = []; // [{token, withheld, sources:[pubkey], mintWithheld, mine}]
+/* royaltyScan declared up-front (TDZ guard) */
 async function scanRoyalties() {
   royaltyScan = [];
   if (!wallet) return royaltyScan;
@@ -1743,7 +1786,6 @@ function renderRevenue() {
   $("revActivity").innerHTML = act.length ? act.join("<br>") : "No claims or pool trades yet. Real activity will appear here.";
   drawBars("revChart", tokens.flatMap((t) => t.trades || []));
 }
-let dashSeq = 0;
 async function refreshDashboard(rescan = false) {
   const seq = ++dashSeq, key = networkKey;
   renderMyTokens();
@@ -1823,8 +1865,7 @@ $("sortSelect")?.addEventListener("change", () => {
 });
 
 /* wizard */
-let wizStep = 1;
-const WIZ_LABELS = ["Token Information", "Token Economics", "Royalty Configuration", "Review & Preview", "Deploy Token"];
+const WIZ_LABELS = ["Token Information", "Supply & Decimals", "Royalty / Fee Configuration", "Preview", "Deploy Token"];
 function updateReview() {
   const el = $("reviewList"); if (!el) return;
   const fee = Number($("fFee").value);
@@ -1867,6 +1908,5 @@ $("wizNext")?.addEventListener("click", () => {
   setWizardStep(wizStep + 1);
 });
 $("wizBack")?.addEventListener("click", () => setWizardStep(wizStep - 1));
-setWizardStep(1);
-updateReview();
-refreshDashboard();
+try { setWizardStep(1); updateReview(); } catch (e) { console.error("wizard init", e); }
+refreshDashboard().catch((e) => console.error("dashboard init", e));

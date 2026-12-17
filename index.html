@@ -55,7 +55,7 @@
         <a class="btn btn-ghost" href="#how">How royalties work</a>
       </div>
       <div class="hero-stats">
-        <div><strong id="statTokens">—</strong><span>tokens listed here</span></div>
+        <div><strong id="statTokens">—</strong><span>global tokens (on-chain pools)</span></div>
         <div><strong id="statPools">—</strong><span>live pools (devnet)</span></div>
         <div><strong id="statVolume">—</strong><span>real trade volume (SOL)</span></div>
       </div>
@@ -115,7 +115,7 @@
         </div>
         <div class="dash-panel" id="dash-mytokens" hidden>
           <h3>My Tokens</h3>
-          <p class="hint" style="margin-bottom:1rem">Tokens created from this browser on the selected network, enriched live from RPC. Global listing arrives with the indexer (roadmap step 6).</p>
+          <p class="hint" style="margin-bottom:1rem">Your tokens on the selected network: 🌍 global ones are read from their on-chain pools (visible from any browser), 📍 local ones live in this browser until you open a pool.</p>
           <div class="grid" id="myTokenGrid"></div>
           <p class="empty" id="myTokensEmpty" hidden>No tokens yet on this network. <a href="#create" class="accent-link">Create your first token →</a></p>
         </div>
@@ -156,9 +156,9 @@
   <section id="tokens" class="section">
     <div class="section-head">
       <h2 id="tokensTitle">🔎 Token Explorer — devnet</h2>
-      <span class="live-tag">On-chain data · no indexer yet</span>
+      <span class="live-tag">🌍 Global listing · read from on-chain pools</span>
     </div>
-    <p class="hint" id="tokensHint" style="margin-bottom:1rem">Honest listing: the genesis example plus tokens created from <em>this browser</em> on devnet (saved locally, per network). A global indexer is roadmap step 6 — supply, fee, price and volume are read live from RPC.</p>
+    <p class="hint" id="tokensHint" style="margin-bottom:1rem">🌍 <strong>Global listing, no backend:</strong> every token with a RoyaltyMint pool is read live from the market program on-chain — visible to every visitor, any browser. 📍 LOCAL tokens have no pool yet: <strong>creating a pool = publishing globally</strong>.</p>
     <div class="search-row">
       <input type="search" id="searchInput" placeholder="Search token, symbol, or mint address…" aria-label="Search tokens">
       <select id="sortSelect" aria-label="Sort tokens">
@@ -176,7 +176,7 @@
     </div>
     <div class="grid" id="tokenGrid"></div>
     <p class="empty" id="emptyState" hidden>No tokens match your search. Create the first one below 👇</p>
-    <p class="empty" id="noTokensState" hidden>No tokens created from this browser on this network yet. Create the first one below 👇</p>
+    <p class="empty" id="noTokensState" hidden>No tokens on this network yet. Create the first one below and open its pool to go public 🌍</p>
   </section>
 
   <!-- ===== Create Token Wizard ===== -->
@@ -429,7 +429,7 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
       <article class="card phase"><div class="phase-head"><i>2</i><div><h3>Core Product</h3><span>Days 16–35</span></div><b>IN PROGRESS</b></div>
         <ul><li>Create Token Wizard (5 steps)</li><li>Creator Revenue Dashboard + claim fees</li><li>Fee calculator &amp; cost simulation</li><li>Transaction history &amp; token detail</li></ul></article>
       <article class="card phase"><div class="phase-head"><i>3</i><div><h3>Data &amp; Infrastructure</h3><span>Days 36–55</span></div><b>PLANNED</b></div>
-        <ul><li>Global token indexer (verifiable data)</li><li>IPFS metadata &amp; image storage</li><li>Global Token Explorer</li><li>Monitoring &amp; error alerts</li></ul></article>
+        <ul><li>Indexer database (global listing already live via on-chain pools)</li><li>IPFS metadata &amp; image storage</li><li>Global Token Explorer</li><li>Monitoring &amp; error alerts</li></ul></article>
       <article class="card phase"><div class="phase-head"><i>4</i><div><h3>Business Model</h3><span>Days 56–75</span></div><b>PLANNED</b></div>
         <ul><li>Transparent creation fee (shown before signing)</li><li>Premium plan &amp; pricing page</li><li>Referral tracking</li><li>Terms, privacy &amp; risk disclosure</li></ul></article>
       <article class="card phase"><div class="phase-head"><i>5</i><div><h3>Launch Preparation</h3><span>Days 76–90</span></div><b>PLANNED</b></div>
@@ -443,7 +443,7 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
     <div class="section-head"><h2>🧭 Project Roadmap</h2><span class="live-tag">Honest status: done / in progress / planned</span></div>
     <div class="card compare"><table>
       <thead><tr><th>#</th><th>Milestone</th><th>Status</th></tr></thead>
-      <tbody><tr><td>1</td><td>Token-2022 mint + program-enforced fee, devnet/mainnet toggle</td><td><strong>DONE</strong></td></tr><tr><td>2</td><td>Bonding-curve market + real price &amp; candlesticks (devnet)</td><td><strong>DONE</strong></td></tr><tr><td>3</td><td>Explore plugins + AI Agent Connector (no private keys)</td><td><strong>DONE</strong></td></tr><tr><td>4</td><td>Documentation, Whitepaper &amp; Comparison Tool</td><td><strong>DONE</strong></td></tr><tr><td>5</td><td>Community: Discord + Telegram (links coming from the founder)</td><td><strong>PLANNED</strong></td></tr><tr><td>6</td><td>Global listing indexer + IPFS image upload</td><td><strong>PLANNED</strong></td></tr><tr><td>7</td><td>Independent security audit of the market program</td><td><strong>PLANNED</strong></td></tr><tr><td>8</td><td>Colosseum Eternal sprint — start by 20 Mar 2027, weekly progress videos</td><td><strong>PLANNED</strong></td></tr><tr><td>9</td><td>Mainnet market — AMM program deployment funded by proven traction / award, after Colosseum, not before</td><td><strong>PLANNED</strong></td></tr></tbody>
+      <tbody><tr><td>1</td><td>Token-2022 mint + program-enforced fee, devnet/mainnet toggle</td><td><strong>DONE</strong></td></tr><tr><td>2</td><td>Bonding-curve market + real price &amp; candlesticks (devnet)</td><td><strong>DONE</strong></td></tr><tr><td>3</td><td>Explore plugins + AI Agent Connector (no private keys)</td><td><strong>DONE</strong></td></tr><tr><td>4</td><td>Documentation, Whitepaper &amp; Comparison Tool</td><td><strong>DONE</strong></td></tr><tr><td>5</td><td>Community: Discord + Telegram (links coming from the founder)</td><td><strong>PLANNED</strong></td></tr><tr><td>6</td><td>Indexer database + IPFS image upload (global listing already live via on-chain pools)</td><td><strong>PLANNED</strong></td></tr><tr><td>7</td><td>Independent security audit of the market program</td><td><strong>PLANNED</strong></td></tr><tr><td>8</td><td>Colosseum Eternal sprint — start by 20 Mar 2027, weekly progress videos</td><td><strong>PLANNED</strong></td></tr><tr><td>9</td><td>Mainnet market — AMM program deployment funded by proven traction / award, after Colosseum, not before</td><td><strong>PLANNED</strong></td></tr></tbody>
     </table></div>
   </section>
 

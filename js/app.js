@@ -166,9 +166,25 @@ const genesis = {
   fee: null, supply: null,
 };
 let tokens = [];
+let globalTokens = []; // discovered on-chain from market program pools (public)
+let globalSource = null; // "getProgramAccounts" | "program-history" | null
 function rebuildTokens() {
-  // Genesis exists on devnet only; mainnet lists this browser's mainnet mints.
-  tokens = [...(net().isMainnet ? [] : [genesis]), ...loadLocalTokens()];
+  // GLOBAL listing, no backend: every pool account owned by our market
+  // program is a public token, readable by any browser via RPC. Tokens
+  // created in this browser that have no pool yet stay LOCAL (labelled)
+  // until their creator opens a pool — creating a pool = publishing.
+  const byMint = new Map();
+  const put = (t, flags) => {
+    const prev = byMint.get(t.mint) || {};
+    byMint.set(t.mint, { ...prev, ...t, ...flags,
+      global: !!(prev.global || flags.global), local: !!(prev.local || flags.local),
+      image: t.image || prev.image || "", desc: t.desc || prev.desc || "",
+      name: t.name || prev.name, symbol: t.symbol || prev.symbol });
+  };
+  for (const t of globalTokens) put(t, { global: true });
+  if (!net().isMainnet) put(genesis, { global: true }); // genesis pool verified on-chain
+  for (const t of loadLocalTokens()) put(t, { local: true });
+  tokens = [...byMint.values()];
 }
 
 async function enrichOnChain(t, conn = connection) {
@@ -183,9 +199,14 @@ async function enrichOnChain(t, conn = connection) {
       t.withdrawAuthority = feeCfg.withdrawWithheldAuthority?.toBase58() || null;
       t.mintWithheld = Number(feeCfg.withheldAmount) / 10 ** info.decimals;
     }
-    if (!t.name || t.genesis) {
+    if (!t.name || t.genesis || t.global) {
       const meta = await getTokenMetadata(conn, mintPk, "confirmed", TOKEN_2022_PROGRAM_ID).catch(() => null);
-      if (meta?.name) { t.name = meta.name; t.symbol = meta.symbol || t.symbol; }
+      if (meta?.name && !t.genesis) { t.name = meta.name; t.symbol = meta.symbol || t.symbol; }
+      const metaDesc = meta?.additionalMetadata?.find(([k]) => k === "description")?.[1];
+      if (!t.desc && metaDesc) t.desc = metaDesc;
+      if (!t.image && meta?.uri && /^https:\/\//.test(meta.uri)) t.image = meta.uri;
+      if (!t.name) t.name = `Creator token ${short(t.mint)}`;
+      if (!t.desc && t.global) t.desc = "Public token listed from its on-chain pool. No description metadata on this mint.";
     }
     if (!net().isMainnet) {
       const pool = await fetchPool(t.mint, conn).catch(() => null);
@@ -217,11 +238,12 @@ function cardHTML(t) {
   <article class="token-card" data-mint="${esc(t.mint)}" tabindex="0" role="button" aria-label="View ${esc(t.name)} details">
     <div class="token-top">${img}
       <div>
-        <div class="token-name">${esc(t.name)}${t.genesis ? ' <span class="fee-pill">GENESIS</span>' : ""}</div>
-        <div class="token-symbol">$${esc(t.symbol)} · ${net().label.toLowerCase()}</div>
+        <div class="token-name">${esc(t.name || short(t.mint))}${t.genesis ? ' <span class="fee-pill">GENESIS</span>' : ""} ${t.global ? '<span class="global-pill">🌍 GLOBAL</span>' : '<span class="local-pill">📍 LOCAL</span>'}</div>
+        <div class="token-symbol">$${esc(t.symbol || "—")} · ${net().label.toLowerCase()}${t.global ? " · public pool on-chain" : " · this browser only"}</div>
       </div>
     </div>
     <p class="token-desc">${esc(t.desc || "")}</p>
+    ${t.global ? "" : `<p class="hint local-note">Local only — not public yet. <strong>Create a pool to go public</strong> 🌍 (tap this token).</p>`}
     <div class="token-meta">
       <span>Creator fee</span><strong><span class="fee-pill">${t.fee == null ? "…" : t.fee.toFixed(1) + "%"}</span></strong>
       <span>Supply (on-chain)</span><strong>${t.supply == null ? "…" : fmt(Math.round(t.supply))}</strong>
@@ -246,7 +268,7 @@ function renderGrid() {
   $("tokenGrid").innerHTML = list.map(cardHTML).join("");
   $("noTokensState").hidden = tokens.length > 0;
   $("emptyState").hidden = !(tokens.length > 0 && list.length === 0);
-  $("statTokens").textContent = tokens.length;
+  $("statTokens").textContent = tokens.filter((t) => t.global).length;
   if ($("statPools")) $("statPools").textContent = net().isMainnet ? "0" : tokens.filter((t) => t.pool).length;
   if ($("statVolume")) $("statVolume").textContent = tokens.reduce((sum, t) => sum + (t.volume || 0), 0).toFixed(3);
   drawSparklines();
@@ -254,7 +276,7 @@ function renderGrid() {
   const tick = tokens.length
     ? tokens.map((t) =>
         `<span>$${esc(t.symbol)} <b>${t.fee == null ? "" : t.fee.toFixed(1) + "% creator fee"}</b> · ${net().label.toLowerCase()}</span>`).join("")
-    : `<span>No ${net().label.toLowerCase()} tokens from this browser yet — <b>create the first one</b></span>`;
+    : `<span>No ${net().label.toLowerCase()} tokens yet — <b>create the first one and open its pool to go public</b></span>`;
   $("tickerTrack").innerHTML = tick + tick;
 }
 $("searchInput").addEventListener("input", renderGrid);
@@ -267,8 +289,8 @@ function openModal(t) {
       ${t.image ? `<img class="token-img" src="${esc(t.image)}" alt="" style="width:64px;height:64px;object-fit:cover">`
                 : `<div class="token-img" style="background:#1c1c36;width:64px;height:64px;font-size:2.1rem">👑</div>`}
       <div>
-        <div class="token-name" id="modalTitle" style="font-size:1.4rem">${esc(t.name)}</div>
-        <div class="token-symbol">$${esc(t.symbol)} · Solana ${net().label.toLowerCase()}</div>
+        <div class="token-name" id="modalTitle" style="font-size:1.4rem">${esc(t.name || short(t.mint))} ${t.global ? '<span class="global-pill">🌍 GLOBAL</span>' : '<span class="local-pill">📍 LOCAL</span>'}</div>
+        <div class="token-symbol">$${esc(t.symbol || "—")} · Solana ${net().label.toLowerCase()}${t.global ? " · listed publicly from its on-chain pool" : " · local only — create a pool to go public"}</div>
       </div>
     </div>
     <p class="token-desc" style="min-height:0;margin:.6rem 0 1rem">${esc(t.desc || "")}</p>
@@ -422,8 +444,8 @@ function applyNetworkUI() {
     : `No real SOL? Try everything free on <strong>Devnet</strong> first — devnet tokens have no real-world value. Need devnet SOL? <a href="https://faucet.solana.com" target="_blank" rel="noopener" style="color:var(--accent);font-weight:800">Get it from the faucet ↗</a> Ready for real? Switch to <strong>Mainnet</strong> above.`;
   $("tokensTitle").textContent = `🔎 Token Explorer — ${lower}`;
   $("tokensHint").innerHTML = n.isMainnet
-    ? `Honest listing: mainnet tokens created from <em>this browser</em> (saved locally, per network). A global indexer/backend is coming — supply and fee are read live from mainnet RPC.`
-    : `Honest listing: the genesis example below plus tokens created from <em>this browser</em> on devnet (saved locally, per network). A global indexer/backend is coming — supply and fee are read live from devnet RPC.`;
+    ? `🌍 <strong>Global listing is on-chain:</strong> on devnet every token with a RoyaltyMint pool is public to all visitors, read straight from the market program — no backend. The market program is not on mainnet yet, so mainnet tokens below are <em>this browser only</em> (📍 LOCAL) until the mainnet market ships after Colosseum. Supply and fee are read live from mainnet RPC.`
+    : `🌍 <strong>Global listing, no backend:</strong> every token with a RoyaltyMint pool is read live from the market program on-chain (<code>getProgramAccounts</code>) — visible to <em>every</em> visitor, any browser. 📍 LOCAL tokens were created in this browser and have no pool yet: <strong>creating a pool = publishing globally</strong>.`;
   $("createTag").textContent = `Real ${lower} transaction`;
   $("createBtn").textContent = `Create token on ${lower}`;
   $("createStatus").textContent = n.isMainnet
@@ -440,10 +462,11 @@ function switchNetwork(key) {
   if (!NETWORKS[key] || key === networkKey) return;
   networkKey = key;
   connection = new Connection(net().rpc, "confirmed");
+  globalTokens = []; globalSource = null;
   rebuildTokens();
   applyNetworkUI();
   renderGrid();
-  enrichAndRender();
+  loadGlobalTokens();
   refreshBalance();
   refreshDashboard?.();
   toast(net().isMainnet
@@ -484,7 +507,7 @@ updatePreview();
 rebuildTokens();
 applyNetworkUI();
 renderGrid();
-enrichAndRender();
+loadGlobalTokens();
 
 /* ---------- create token: real transaction on the selected network ---------- */
 async function pollConfirm(signature, lastValidBlockHeight, conn = connection) {
@@ -619,8 +642,15 @@ $("createForm").addEventListener("submit", async (e) => {
         <a class="btn btn-ghost" target="_blank" rel="noopener" href="https://explorer.solana.com/address/${esc(created.mint)}${n.explorerSuffix}">Mint on Explorer ↗</a>
         <a class="btn btn-ghost" target="_blank" rel="noopener" href="https://explorer.solana.com/tx/${esc(signature)}${n.explorerSuffix}">Transaction ↗</a>
       </div>`;
+    res.innerHTML += n.isMainnet
+      ? `<p class="hint" style="margin-top:.8rem">📍 This mainnet token is on-chain and permanent, but its listing here is <strong>local to this browser</strong>: the RoyaltyMint market program is not deployed to mainnet yet (roadmap step 9, after Colosseum). On devnet, opening a pool publishes a token globally today.</p>`
+      : `<div class="mint-box" style="margin-top:1rem"><span>🌍 Go public</span><p class="hint" style="margin:.4rem 0">Right now $${esc(symbol)} is 📍 <strong>local to this browser</strong>. <strong>Creating its pool publishes it globally</strong> — every visitor will see it in the Explorer, read from the chain, no backend.</p><button class="btn btn-primary btn-block" id="publishPoolBtn">Create pool &amp; go public 🌍</button></div>`;
+    $("publishPoolBtn")?.addEventListener("click", () => {
+      const t = tokens.find((x) => x.mint === created.mint) || created;
+      openModal(t);
+    });
     toast(`$${symbol} is live on ${lower} 👑`);
-    document.getElementById("tokens").scrollIntoView({ behavior: "smooth" });
+    if (!n.isMainnet) document.getElementById("create").scrollIntoView({ behavior: "smooth" });
   } catch (err) {
     const msg = String(err?.message || err);
     status.textContent = /reject|denied|cancel/i.test(msg)
@@ -662,18 +692,76 @@ function readU64le(data, off) {
   for (let i = 7; i >= 0; i--) v = (v << 8n) | BigInt(data[off + i]);
   return v;
 }
-async function fetchPool(mintStr, conn = connection) {
-  const { pool, vault } = poolPdasSafe(mintStr);
-  const info = await conn.getAccountInfo(pool);
-  if (!info || info.data.length < 128) return null;
-  const d = info.data;
+function parsePoolState(data, poolPk) {
+  const d = data;
+  if (!d || d.length < 128) return null;
   if (new TextDecoder().decode(d.slice(0, 8)) !== "RMPOOL01") return null;
+  const mint = new PublicKey(d.slice(8, 40)).toBase58();
+  const creator = new PublicKey(d.slice(40, 72)).toBase58();
   const solReserve = Number(readU64le(d, 72)) / LAMPORTS_PER_SOL;
   const decimals = d[96];
   const tokenReserve = Number(readU64le(d, 80)) / 10 ** decimals;
   const virtualSol = Number(readU64le(d, 88)) / LAMPORTS_PER_SOL;
   const price = tokenReserve > 0 ? (virtualSol + solReserve) / tokenReserve : 0;
-  return { pool: pool.toBase58(), vault: vault.toBase58(), solReserve, tokenReserve, virtualSol, decimals, price };
+  const { vault } = poolPdasSafe(mint);
+  return { mint, creator, pool: poolPk.toBase58(), vault: vault.toBase58(),
+    solReserve, tokenReserve, virtualSol, decimals, price };
+}
+async function fetchPool(mintStr, conn = connection) {
+  const { pool } = poolPdasSafe(mintStr);
+  const info = await conn.getAccountInfo(pool);
+  if (!info) return null;
+  return parsePoolState(info.data, pool);
+}
+/* GLOBAL listing discovery: all pool accounts owned by the market program.
+   Primary: getProgramAccounts (works on public devnet RPC, verified).
+   Fallback if an RPC refuses it: scan the program's recent signatures and
+   parse RM_POOL_INIT logs, then read each pool. Honest bound: the fallback
+   only sees the most recent 100 program transactions. */
+async function fetchGlobalPools(conn = connection) {
+  if (net().isMainnet) return { pools: [], source: null }; // program not on mainnet yet
+  try {
+    const accounts = await conn.getProgramAccounts(marketProgram(), {
+      filters: [{ dataSize: 128 }],
+    });
+    const pools = accounts
+      .map(({ pubkey, account }) => parsePoolState(account.data, pubkey))
+      .filter(Boolean);
+    return { pools, source: "getProgramAccounts" };
+  } catch { /* RPC refused — fall through to program history */ }
+  const sigs = await conn.getSignaturesForAddress(marketProgram(), { limit: 100 });
+  const ok = sigs.filter((x) => !x.err);
+  const txs = await Promise.all(ok.map((x) =>
+    conn.getTransaction(x.signature, { maxSupportedTransactionVersion: 0 }).catch(() => null)));
+  const mints = new Set();
+  for (const tx of txs)
+    for (const line of tx?.meta?.logMessages || []) {
+      const m = line.match(/RM_POOL_INIT mint=(\S+)/);
+      if (m) mints.add(m[1]);
+    }
+  const pools = (await Promise.all([...mints].map((m) => fetchPool(m, conn).catch(() => null))))
+    .filter(Boolean);
+  return { pools, source: "program-history" };
+}
+let globalSeq = 0;
+async function loadGlobalTokens() {
+  const seq = ++globalSeq, conn = connection, key = networkKey;
+  try {
+    const { pools, source } = await fetchGlobalPools(conn);
+    if (seq !== globalSeq || key !== networkKey) return;
+    globalSource = source;
+    globalTokens = pools.map((pool) => ({
+      mint: pool.mint, name: null, symbol: null, desc: "", image: "",
+      creator: pool.creator, createdAt: 0, fee: null, supply: null,
+      global: true, pool, price: pool.price,
+    }));
+  } catch {
+    if (seq !== globalSeq || key !== networkKey) return;
+    globalTokens = []; globalSource = null; // RPC down: local list still shows
+  }
+  rebuildTokens();
+  renderGrid();
+  enrichAndRender();
 }
 async function fetchTrades(mintStr, conn = connection, limit = 50) {
   const { pool } = poolPdasSafe(mintStr);
@@ -710,10 +798,10 @@ async function loadMarket(t) {
     t.pool = pool; t.price = pool?.price ?? null;
     if (!pool) {
       box.innerHTML = `
-        <strong>🏊 No liquidity pool yet for $${esc(t.symbol)}</strong>
-        <p class="hint" style="margin:.5rem 0">Create the bonding-curve pool: deposit tokens + a little devnet SOL. Price starts on the curve and moves with every real trade. Creator transfer fee still applies to every trade.</p>
+        <strong>🏊 No liquidity pool yet for $${esc(t.symbol)} — 📍 local only</strong>
+        <p class="hint" style="margin:.5rem 0"><strong>Creating the pool publishes this token globally 🌍</strong>: the pool account lives on-chain under the RoyaltyMint program, so every visitor sees $${esc(t.symbol)} in the Explorer — any browser, no backend. Deposit tokens + a little devnet SOL; price starts on the curve and moves with every real trade. Creator transfer fee still applies to every trade.</p>
         <div class="trade-row"><input id="poolTokens" type="number" placeholder="Tokens to deposit" min="1"><input id="poolSol" type="number" placeholder="SOL (e.g. 0.1)" min="0" step="0.01"></div>
-        <button class="btn btn-primary btn-block" id="createPoolBtn" style="margin-top:.7rem">Create pool on devnet</button>
+        <button class="btn btn-primary btn-block" id="createPoolBtn" style="margin-top:.7rem">Create pool &amp; go public 🌍</button>
         <p class="hint center" id="tradeStatus"></p>`;
       $("createPoolBtn").addEventListener("click", () => createPool(t));
       if ($("chartStatus")) $("chartStatus").textContent = "No pool — no price yet";
@@ -819,7 +907,9 @@ async function createPool(t) {
     }));
     const sig = await signAndSend(tx, status);
     status.innerHTML = `Pool created 🎉 <a target="_blank" rel="noopener" href="${explorerTx(sig)}" style="color:var(--accent);font-weight:800">Transaction ↗</a>`;
-    toast("Pool live — trading open 🏊");
+    toast("Pool live — token is now GLOBAL 🌍 trading open 🏊");
+    t.global = true;
+    await loadGlobalTokens();
     await loadMarket(t); refreshBalance();
   } catch (e) {
     status.textContent = "Failed: " + (e?.message || e);
@@ -1033,7 +1123,8 @@ window.RoyaltyMintAgent = {
   manifest: "https://royalty-mint.vercel.app/agent-manifest.json",
   async get_token(mint) { return rpcTokenInfo(mint); },
   async list_tokens() {
-    return tokens.map((t) => ({ mint: t.mint, name: t.name, symbol: t.symbol, fee: t.fee, supply: t.supply, price: t.price ?? null, network: networkKey }));
+    await loadGlobalTokens(); // global = on-chain pools, visible to everyone
+    return tokens.map((t) => ({ mint: t.mint, name: t.name, symbol: t.symbol, fee: t.fee, supply: t.supply, price: t.price ?? null, global: !!t.global, local: !!t.local, network: networkKey }));
   },
   async get_pool_price(mint) {
     if (net().isMainnet) throw new Error("Mainnet market not deployed yet; switch the page to Devnet.");
@@ -1151,8 +1242,11 @@ function myTokens() {
   const local = loadLocalTokens();
   if (!wallet) return local;
   const me = wallet.publicKey.toBase58();
+  // Include global tokens this wallet created (visible from any browser).
+  const mineGlobal = tokens.filter((t) => t.global && t.creator === me);
   const mine = local.filter((t) => !t.creator || t.creator === me);
-  return mine.length ? mine : local;
+  const merged = [...mineGlobal, ...mine.filter((t) => !mineGlobal.some((g) => g.mint === t.mint))];
+  return merged.length ? merged : local;
 }
 function renderMyTokens() {
   const grid = $("myTokenGrid"); if (!grid) return;

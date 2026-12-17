@@ -49,7 +49,7 @@
   <ul>
     <li><strong>Web app:</strong> static HTML/CSS/JS. Talks directly to Solana RPC and the user's wallet (Phantom/Solflare). No server, no custody.</li>
     <li><strong>Token:</strong> Token-2022 mint with <em>TransferFee</em> + <em>MetadataPointer/TokenMetadata</em> extensions. Creator is fee authority and update authority. Decimals: 6. Launch fee range in UI: 0–5%.</li>
-    <li><strong>Networks:</strong> Devnet (default, free trial) and Mainnet (real SOL, explicit confirmation) via header toggle. Token lists are stored per-network in the browser until a global indexer ships.</li>
+    <li><strong>Networks:</strong> Devnet (default, free trial) and Mainnet (real SOL, explicit confirmation) via header toggle. Global listing is on-chain: every pool account owned by the market program is a public token, discovered via <code>getProgramAccounts</code> and enriched with Token-2022 metadata from RPC — visible to every visitor without a backend or database. Tokens without a pool are local to the creating browser (labelled 📍 LOCAL) until a pool is opened; creating a pool = publishing globally.</li>
     <li><strong>Market:</strong> RoyaltyMint Market bonding-curve program on devnet: <code>EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9</code>. Mainnet trading opens only after devnet proof + founder decision.</li>
   </ul>
 
@@ -88,7 +88,7 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
 
   <h2>Honest limits</h2>
   <ul>
-    <li>No global indexer yet: token listing = genesis example + tokens created in this browser, enriched from RPC.</li>
+    <li>Global listing covers tokens with a pool (devnet program). Tokens without a pool are not globally listed yet, and mainnet listing stays local until the market program deploys there (roadmap step 9). A database indexer + IPFS remain roadmap step 6 for richer search/history.</li>
     <li>Token images are stored in the browser; on-chain metadata stores name, symbol, description and URI. IPFS/Arweave upload is planned.</li>
     <li>Market program is devnet-only for now and unaudited. Mainnet token creation is live and permanent — verify before signing.</li>
   </ul>

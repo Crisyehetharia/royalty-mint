@@ -13,14 +13,14 @@ import {
   createAssociatedTokenAccountInstruction,
   getAssociatedTokenAddressSync, createMintToInstruction,
   getMint, getTransferFeeConfig, getTokenMetadata,
-  unpackAccount, getTransferFeeAmount,
+  unpackAccount, getTransferFeeAmount, unpackMint, getExtensionData,
   AuthorityType, createSetAuthorityInstruction,
   createHarvestWithheldTokensToMintInstruction,
   createWithdrawWithheldTokensFromMintInstruction,
 } from "@solana/spl-token";
 import {
   createInitializeInstruction as createInitializeMetadataInstruction,
-  createUpdateFieldInstruction, createUpdateAuthorityInstruction, pack as packMetadata,
+  createUpdateFieldInstruction, createUpdateAuthorityInstruction, pack as packMetadata, unpack as unpackTokenMetadata,
 } from "@solana/spl-token-metadata";
 
 const NETWORKS = {
@@ -55,6 +55,105 @@ const short = (a) => a.slice(0, 4) + "…" + a.slice(-4);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+
+/* ---------- RPC resilience: cache + retry/backoff + friendly errors ----------
+   Public RPC rate-limits (429) hard when a page fires dozens of parallel
+   calls. Rules here: cache plain-data results (memory + localStorage, TTL),
+   dedupe in-flight calls, retry 429/network with backoff, keep showing the
+   last good (stale) data instead of blanking the UI, and never show raw
+   JSON / stack messages to users. */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const rpcMemCache = new Map();
+const rpcInflight = new Map();
+let rpcBusy = 0;
+function setRpcLoading(on, label = "Loading on-chain data…") {
+  rpcBusy = Math.max(0, rpcBusy + (on ? 1 : -1));
+  const el = $("rpcStatus");
+  if (!el) return;
+  el.hidden = rpcBusy === 0;
+  if (on && $("rpcStatusText")) $("rpcStatusText").textContent = label;
+}
+const loadingHTML = (label) => `<span class="spinner" aria-hidden="true"></span>${esc(label)}`;
+function friendlyError(e) {
+  const msg = String(e?.message || e || "");
+  if (/429|too many requests|rate.?limit/i.test(msg))
+    return "Solana RPC is rate-limiting us right now (HTTP 429). Showing the last good data — wait a few seconds and retry.";
+  if (/failed to fetch|networkerror|load failed|timeout|timed out|econn|socket/i.test(msg))
+    return "Network hiccup reaching Solana RPC. Check your connection and retry — your previous data is still shown.";
+  if (/invalid public key|non-base58|invalid.*address/i.test(msg))
+    return "That mint address is not a valid Solana address. Paste the full mint address (32–44 characters) and try again.";
+  if (/reject|denied|cancel/i.test(msg)) return "Signature rejected in wallet — nothing was sent.";
+  if (/insufficient|0x1\b/i.test(msg)) return "Insufficient balance for this transaction on the selected network.";
+  return "Something went wrong talking to Solana RPC. Please retry in a few seconds.";
+}
+const isRetryableRpc = (e) => /429|too many requests|rate.?limit|failed to fetch|networkerror|load failed|timeout|502|503|504/i.test(String(e?.message || e || ""));
+async function rpcRetry(fn, attempts = 3) {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try { return await fn(); } catch (e) {
+      lastErr = e;
+      if (!isRetryableRpc(e) || i === attempts - 1) throw e;
+      await sleep(700 * 2 ** i + Math.random() * 400); // backoff + jitter
+    }
+  }
+  throw lastErr;
+}
+function cachePeek(key) {
+  const mem = rpcMemCache.get(key);
+  if (mem) return mem;
+  try {
+    const raw = localStorage.getItem("rm-cache:v1:" + key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    rpcMemCache.set(key, parsed);
+    return parsed;
+  } catch { return null; }
+}
+function cacheStore(key, data) {
+  const entry = { ts: Date.now(), data };
+  rpcMemCache.set(key, entry);
+  try { localStorage.setItem("rm-cache:v1:" + key, JSON.stringify(entry)); } catch { /* full */ }
+  return entry;
+}
+/** Cached RPC read. Fresh hit = no request. Stale hit is returned instantly
+    only via cachePeek by callers that render first; here stale data is the
+    fallback when refresh fails, so the UI never blanks on a 429. */
+async function cachedRpc(key, ttlMs, loader, label) {
+  const hit = cachePeek(key);
+  if (hit && Date.now() - hit.ts < ttlMs) return hit.data;
+  if (rpcInflight.has(key)) return rpcInflight.get(key);
+  const run = (async () => {
+    setRpcLoading(true, label);
+    try {
+      const data = await rpcRetry(loader);
+      cacheStore(key, data);
+      return data;
+    } catch (e) {
+      if (hit) return hit.data; // stale-but-real beats empty
+      throw e;
+    } finally {
+      setRpcLoading(false);
+      rpcInflight.delete(key);
+    }
+  })();
+  rpcInflight.set(key, run);
+  return run;
+}
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) { const i = next++; out[i] = await fn(items[i], i); }
+  }));
+  return out;
+}
+function parseMintInput(value) {
+  const v = String(value || "").trim();
+  if (!v) throw new Error("Paste a mint address first.");
+  try { return new PublicKey(v); }
+  catch { throw new Error("invalid public key"); }
+}
+
 /* ---------- toast ---------- */
 let toastTimer;
 function toast(msg, ms = 4200) {
@@ -80,7 +179,8 @@ async function refreshBalance() {
   if (!wallet) { $("walletBalance").hidden = true; return null; }
   const conn = connection, key = networkKey, pk = wallet.publicKey;
   try {
-    const lamports = await conn.getBalance(pk);
+    const lamports = await cachedRpc(`balance:${key}:${pk.toBase58()}`, 20_000,
+      () => conn.getBalance(pk), "Loading wallet balance…");
     // Ignore stale answers if the user switched network/account meanwhile.
     if (key === networkKey && wallet?.publicKey.equals(pk)) {
       $("walletBalance").textContent =
@@ -99,11 +199,25 @@ function setWalletUI() {
   refreshDashboard?.();
 }
 
+function showWalletInstall() {
+  // One consistent choice UI for every connect button — never auto-open a
+  // download tab on click.
+  $("modalContent").innerHTML = `
+    <div class="token-name" id="modalTitle" style="font-size:1.35rem">👛 No Solana wallet found</div>
+    <p class="hint" style="margin:.7rem 0 0">RoyaltyMint needs a Solana wallet to sign transactions. Install one, then come back and tap Connect Wallet:</p>
+    <div class="wallet-install">
+      <a class="btn btn-primary" href="https://phantom.com/download" target="_blank" rel="noopener">Install Phantom ↗</a>
+      <a class="btn" href="https://solflare.com/download" target="_blank" rel="noopener">Install Solflare ↗</a>
+      <button class="btn btn-ghost" id="walletInstallClose">Not now</button>
+    </div>
+    <p class="hint" style="margin-top:.9rem">On mobile, open this page inside the wallet app's built-in browser so the wallet can connect.</p>`;
+  $("modalBackdrop").hidden = false;
+  $("walletInstallClose")?.addEventListener("click", closeModal);
+}
 async function connectWallet() {
   const found = detectProvider();
   if (!found) {
-    toast("No Solana wallet found — install Phantom, then reload.", 6000);
-    window.open("https://phantom.com/download", "_blank", "noopener");
+    showWalletInstall();
     return null;
   }
   try {
@@ -120,11 +234,21 @@ async function connectWallet() {
     toast(`${found.name} connected: ${short(wallet.publicKey.toBase58())} ✅ Set your wallet network to ${net().label} to match this page.`, 6000);
     return wallet;
   } catch (e) {
-    toast("Wallet connection rejected or failed: " + (e?.message || e), 6000);
+    toast(friendlyError(e), 6000);
     return null;
   }
 }
 
+$("navToggle")?.addEventListener("click", () => {
+  const nav = $("mainNav"), open = nav.classList.toggle("is-open");
+  $("navToggle").setAttribute("aria-expanded", String(open));
+  $("navToggle").textContent = open ? "✕" : "☰";
+});
+document.querySelectorAll("#mainNav a").forEach((a) => a.addEventListener("click", () => {
+  $("mainNav")?.classList.remove("is-open");
+  $("navToggle")?.setAttribute("aria-expanded", "false");
+  if ($("navToggle")) $("navToggle").textContent = "☰";
+}));
 $("connectBtn").addEventListener("click", async () => {
   if (wallet) {
     try { await wallet.provider.disconnect(); } catch { /* already gone */ }
@@ -177,10 +301,15 @@ function rebuildTokens() {
   const byMint = new Map();
   const put = (t, flags) => {
     const prev = byMint.get(t.mint) || {};
-    byMint.set(t.mint, { ...prev, ...t, ...flags,
+    const merged = { ...prev, ...t, ...flags,
       global: !!(prev.global || flags.global), local: !!(prev.local || flags.local),
       image: t.image || prev.image || "", desc: t.desc || prev.desc || "",
-      name: t.name || prev.name, symbol: t.symbol || prev.symbol });
+      name: t.name || prev.name, symbol: t.symbol || prev.symbol };
+    // A refresh must never blank data we already have (RPC 429 flicker).
+    for (const k of ["fee", "supply", "decimals", "price", "volume", "holders", "mintWithheld", "withdrawAuthority", "pool"])
+      if (merged[k] == null && prev[k] != null) merged[k] = prev[k];
+    if ((!merged.trades || !merged.trades.length) && prev.trades?.length) merged.trades = prev.trades;
+    byMint.set(t.mint, merged);
   };
   for (const t of globalTokens) put(t, { global: true });
   if (!net().isMainnet) put(genesis, { global: true }); // genesis pool verified on-chain
@@ -188,47 +317,85 @@ function rebuildTokens() {
   tokens = [...byMint.values()];
 }
 
-async function enrichOnChain(t, conn = connection) {
+/* Batched, cached enrichment: ONE getMultipleAccountsInfo for all mints
+   (supply/fee/metadata parsed locally), ONE for all pool accounts, trades
+   cached per mint and fetched with limited concurrency. This replaces the
+   old per-token fan-out (4+ requests/token in parallel) that tripped 429s. */
+let enriching = false;
+function parseMintAccount(t, mintPk, info) {
+  if (!info) return;
   try {
-    const mintPk = new PublicKey(t.mint);
-    const info = await getMint(conn, mintPk, "confirmed", TOKEN_2022_PROGRAM_ID);
-    t.supply = Number(info.supply) / 10 ** info.decimals;
-    t.decimals = info.decimals;
-    const feeCfg = getTransferFeeConfig(info);
+    const mintInfo = unpackMint(mintPk, info, TOKEN_2022_PROGRAM_ID);
+    t.supply = Number(mintInfo.supply) / 10 ** mintInfo.decimals;
+    t.decimals = mintInfo.decimals;
+    const feeCfg = getTransferFeeConfig(mintInfo);
     if (feeCfg) {
       t.fee = feeCfg.newerTransferFee.transferFeeBasisPoints / 100;
       t.withdrawAuthority = feeCfg.withdrawWithheldAuthority?.toBase58() || null;
-      t.mintWithheld = Number(feeCfg.withheldAmount) / 10 ** info.decimals;
+      t.mintWithheld = Number(feeCfg.withheldAmount) / 10 ** mintInfo.decimals;
     }
-    if (!t.name || t.genesis || t.global) {
-      const meta = await getTokenMetadata(conn, mintPk, "confirmed", TOKEN_2022_PROGRAM_ID).catch(() => null);
-      if (meta?.name && !t.genesis) { t.name = meta.name; t.symbol = meta.symbol || t.symbol; }
-      const metaDesc = meta?.additionalMetadata?.find(([k]) => k === "description")?.[1];
-      if (!t.desc && metaDesc) t.desc = metaDesc;
-      if (!t.image && meta?.uri && /^https:\/\//.test(meta.uri)) t.image = meta.uri;
-      if (!t.name) t.name = `Creator token ${short(t.mint)}`;
-      if (!t.desc && t.global) t.desc = "Public token listed from its on-chain pool. No description metadata on this mint.";
+    try {
+      const ext = getExtensionData(ExtensionType.TokenMetadata, mintInfo.tlvData);
+      if (ext) {
+        const meta = unpackTokenMetadata(ext);
+        if (meta?.name && !t.genesis) { t.name = meta.name; t.symbol = meta.symbol || t.symbol; }
+        const metaDesc = meta?.additionalMetadata?.find(([k]) => k === "description")?.[1];
+        if (!t.desc && metaDesc) t.desc = metaDesc;
+        if (!t.image && meta?.uri && /^https:\/\//.test(meta.uri)) t.image = meta.uri;
+      }
+    } catch { /* mint without metadata extension */ }
+  } catch { /* not a Token-2022 mint account */ }
+  if (!t.name) t.name = t.mint === GENESIS_MINT ? "RoyaltyMint Genesis" : `Creator token ${short(t.mint)}`;
+  if (!t.symbol) t.symbol = t.mint === GENESIS_MINT ? "GENESIS" : "—";
+  if (!t.desc && t.global) t.desc = "Public token listed from its on-chain pool. No description metadata on this mint.";
+}
+async function enrichTokens(list, conn = connection, key = networkKey) {
+  if (!list.length) return list;
+  // Restore last-known values from cache first so cards never flash "…".
+  for (const t of list) {
+    const hit = cachePeek(`token:${key}:${t.mint}`);
+    if (hit?.data) for (const [k, v] of Object.entries(hit.data)) if (t[k] == null && v != null) t[k] = v;
+  }
+  try {
+    const mintKeys = list.map((t) => new PublicKey(t.mint));
+    const infos = await rpcRetry(() => conn.getMultipleAccountsInfo(mintKeys));
+    list.forEach((t, i) => parseMintAccount(t, mintKeys[i], infos[i]));
+    if (!NETWORKS[key].isMainnet) {
+      const poolKeys = list.map((t) => poolPdasSafe(t.mint).pool);
+      const poolInfos = await rpcRetry(() => conn.getMultipleAccountsInfo(poolKeys));
+      list.forEach((t, i) => {
+        const pool = poolInfos[i] ? parsePoolState(poolInfos[i].data, poolKeys[i]) : null;
+        if (pool) { t.pool = pool; t.price = pool.price; }
+        else if (!t.pool) { t.price = null; }
+      });
+      const pooled = list.filter((t) => t.pool);
+      await mapLimit(pooled, 2, async (t) => {
+        const trades = await fetchTrades(t.mint, conn).catch(() => t.trades || []);
+        if (trades.length || !t.trades?.length) t.trades = trades;
+        t.volume = (t.trades || []).reduce((sum, x) => sum + x.sol, 0);
+      });
+      for (const t of list) if (!t.pool) { t.trades = t.trades || []; t.volume = t.volume ?? 0; }
     }
-    if (!net().isMainnet) {
-      const pool = await fetchPool(t.mint, conn).catch(() => null);
-      t.price = pool ? pool.price : null;
-      t.pool = pool;
-      if (pool) {
-        const trades = await fetchTrades(t.mint, conn).catch(() => []);
-        t.trades = trades;
-        t.volume = trades.reduce((sum, x) => sum + x.sol, 0);
-      } else { t.trades = []; t.volume = 0; }
-    }
-    const largest = await conn.getTokenLargestAccounts(mintPk).catch(() => null);
-    t.holders = largest ? largest.value.filter((a) => a.uiAmount > 0).length : null;
-  } catch { /* RPC hiccup — card shows what we have */ }
+    for (const t of list) cacheStore(`token:${key}:${t.mint}`, {
+      fee: t.fee ?? null, supply: t.supply ?? null, decimals: t.decimals ?? null,
+      price: t.price ?? null, volume: t.volume ?? null, name: t.name, symbol: t.symbol,
+      desc: t.desc || "", image: t.image || "", mintWithheld: t.mintWithheld ?? null,
+      withdrawAuthority: t.withdrawAuthority ?? null,
+    });
+  } catch { /* keep last-known values; friendly notice handled by callers */ }
+  return list;
+}
+async function enrichOnChain(t, conn = connection) {
+  await enrichTokens([t], conn);
   return t;
 }
 function enrichAndRender() {
   const conn = connection, key = networkKey, list = tokens;
-  Promise.all(list.map((t) => enrichOnChain(t, conn))).then(() => {
+  enriching = true; renderGrid();
+  enrichTokens(list, conn, key).then(() => {
+    enriching = false;
     if (key === networkKey) { renderGrid(); refreshDashboard?.(); }
-  });
+  }).catch(() => { enriching = false; if (key === networkKey) renderGrid(); });
 }
 
 function cardHTML(t) {
@@ -246,12 +413,12 @@ function cardHTML(t) {
     <p class="token-desc">${esc(t.desc || "")}</p>
     ${t.global ? "" : `<p class="hint local-note">Local only — not public yet. <strong>Create a pool to go public</strong> 🌍 (tap this token).</p>`}
     <div class="token-meta">
-      <span>Creator fee</span><strong><span class="fee-pill">${t.fee == null ? "…" : t.fee.toFixed(1) + "%"}</span></strong>
-      <span>Supply (on-chain)</span><strong>${t.supply == null ? "…" : fmt(Math.round(t.supply))}</strong>
+      <span>Creator fee</span><strong><span class="fee-pill">${t.fee == null ? "loading…" : t.fee.toFixed(1) + "%"}</span></strong>
+      <span>Supply (on-chain)</span><strong>${t.supply == null ? "loading…" : fmt(Math.round(t.supply))}</strong>
       <span>Mint</span><strong>${short(t.mint)}</strong>
       <span>Pool price</span><strong>${t.price == null ? (net().isMainnet ? "mainnet soon" : "no pool yet") : fmtPrice(t.price) + " SOL"}</strong>
       <span>Market cap</span><strong>${t.price != null && t.supply ? (t.price * t.supply).toFixed(4) + " SOL" : "—"}</strong>
-      <span>Trade volume</span><strong>${t.volume == null ? "…" : t.volume.toFixed(4) + " SOL"}</strong>
+      <span>Trade volume</span><strong>${t.volume == null ? "loading…" : t.volume.toFixed(4) + " SOL"}</strong>
     </div>
     <canvas class="spark" data-spark="${esc(t.mint)}" width="440" height="44" aria-hidden="true"></canvas>
   </article>`;
@@ -266,11 +433,16 @@ function renderGrid() {
   else if (sort === "trending") list = [...list].sort((a, b) => ((b.volume ?? 0) - (a.volume ?? 0)) || ((b.createdAt || 0) - (a.createdAt || 0)));
   else if (sort === "supply") list = [...list].sort((a, b) => (b.supply ?? -1) - (a.supply ?? -1));
   else list = [...list].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  $("tokenGrid").innerHTML = list.map(cardHTML).join("");
-  $("noTokensState").hidden = tokens.length > 0;
+  const SORT_TITLES = { trending: "🔥 Trending", newest: "🆕 Newest", volume: "📈 Highest Volume", royalty: "👑 Top Royalty", fee: "👑 Top Royalty" };
+  if ($("trendTitle")) $("trendTitle").textContent = SORT_TITLES[sort] || "🔥 Trending";
+  const stillLoading = enriching || globalLoading;
+  $("tokenGrid").innerHTML = list.length ? list.map(cardHTML).join("")
+    : (stillLoading ? `<div class="card empty">${loadingHTML("Loading tokens from Solana RPC…")}</div>` : "");
+  $("noTokensState").hidden = tokens.length > 0 || stillLoading;
   $("emptyState").hidden = !(tokens.length > 0 && list.length === 0);
   $("statTokens").textContent = tokens.filter((t) => t.global).length;
   if ($("statPools")) $("statPools").textContent = net().isMainnet ? "0" : tokens.filter((t) => t.pool).length;
+  if ($("statPoolsLabel")) $("statPoolsLabel").textContent = `live pools (${net().label.toLowerCase()})`;
   if ($("statVolume")) $("statVolume").textContent = tokens.reduce((sum, t) => sum + (t.volume || 0), 0).toFixed(3);
   drawSparklines();
   renderTrendTable(list);
@@ -305,10 +477,10 @@ function renderTrendTable(list) {
   const body = $("trendBody"); if (!body) return;
   body.innerHTML = list.length ? list.map((t) => `<tr data-mint="${esc(t.mint)}">
     <td><div class="trend-proj">${t.image ? `<img src="${esc(t.image)}" alt="">` : '<div class="token-img">👑</div>'}
-      <div><strong>${esc(t.name || short(t.mint))}</strong> ${t.global ? '<span class="global-pill">🌍</span>' : '<span class="local-pill">📍</span>'}<br><span class="hint">$${esc(t.symbol || "—")} · fee ${t.fee == null ? "…" : t.fee.toFixed(1) + "%"}</span></div></div></td>
+      <div><strong>${esc(t.name || short(t.mint))}</strong> ${t.global ? '<span class="global-pill">🌍</span>' : '<span class="local-pill">📍</span>'}<br><span class="hint">$${esc(t.symbol || "—")} · fee ${t.fee == null ? "loading…" : t.fee.toFixed(1) + "%"}</span></div></div></td>
     <td>${t.price != null && t.supply ? (t.price * t.supply).toFixed(4) + " SOL" : "—"}</td>
     <td>${pctCell(pctChange(t, 1))}</td><td>${pctCell(pctChange(t, 6))}</td><td>${pctCell(pctChange(t, 24))}</td>
-    <td>${t.trades ? t.trades.length : "…"}</td><td>${ageLabel(t)}</td></tr>`).join("")
+    <td>${t.trades ? t.trades.length : "—"}</td><td>${ageLabel(t)}</td></tr>`).join("")
     : '<tr><td colspan="7" class="hint">No tokens match — create the first one and open its pool to go public 🌍</td></tr>';
   body.querySelectorAll("tr[data-mint]").forEach((row) =>
     row.addEventListener("click", () => openModal(tokens.find((t) => t.mint === row.dataset.mint))));
@@ -322,7 +494,7 @@ function renderNexumPanels() {
     return `<article class="market-card" data-mint="${esc(t.mint)}">
       <div class="mc-head"><span>👑 $${esc(t.symbol || "—")}</span>${pctCell(pct)}</div>
       <strong>${fmtPrice(t.price)} SOL</strong>
-      <div class="hint">mcap ${t.supply ? (t.price * t.supply).toFixed(4) : "—"} SOL · vol ${(t.volume || 0).toFixed(4)} SOL · fee ${t.fee == null ? "…" : t.fee.toFixed(1) + "%"}</div>
+      <div class="hint">mcap ${t.supply ? (t.price * t.supply).toFixed(4) : "—"} SOL · vol ${(t.volume || 0).toFixed(4)} SOL · fee ${t.fee == null ? "loading…" : t.fee.toFixed(1) + "%"}</div>
       <canvas class="spark" data-spark="${esc(t.mint)}" width="440" height="44" aria-hidden="true"></canvas></article>`;
   }).join("") : '<p class="hint">No live pools on this network yet — market cards appear from real pool prices.</p>';
   if (panel) panel.innerHTML = pooled.length ? pooled.map((t) => `<div class="price-row" data-mint="${esc(t.mint)}">
@@ -349,8 +521,8 @@ function openModal(t) {
     </div>
     <p class="token-desc" style="min-height:0;margin:.6rem 0 1rem">${esc(t.desc || "")}</p>
     <ul class="preview-list">
-      <li><span>Creator fee (unbypassable)</span><strong>${t.fee == null ? "…" : t.fee.toFixed(1) + "% per transfer"}</strong></li>
-      <li><span>Supply (on-chain)</span><strong>${t.supply == null ? "…" : fmt(Math.round(t.supply))}</strong></li>
+      <li><span>Creator fee (unbypassable)</span><strong id="modalFee">${t.fee == null ? loadingHTML("reading mint…") : t.fee.toFixed(1) + "% per transfer"}</strong></li>
+      <li><span>Supply (on-chain)</span><strong id="modalSupply">${t.supply == null ? loadingHTML("reading mint…") : fmt(Math.round(t.supply))}</strong></li>
       <li><span>Standard</span><strong>Token-2022 TransferFee</strong></li>
       <li><span>Mint</span><strong style="word-break:break-all">${esc(t.mint)}</strong></li>
     </ul>
@@ -359,11 +531,17 @@ function openModal(t) {
       <canvas id="activityChart" class="activity-chart" width="440" height="180" aria-label="Price candlestick chart from real pool trades"></canvas>
       <p class="hint" id="chartHint">Candles are built from real RoyaltyMint Market trades parsed from on-chain program logs.</p>
     </div>
-    <div class="trade-box" id="tradeBox"><p class="hint">Loading market…</p></div>
+    <div class="trade-box" id="tradeBox"><p class="hint">${loadingHTML("Loading market from RPC…")}</p></div>
     <a class="btn btn-primary btn-block" style="text-align:center" target="_blank" rel="noopener"
        href="${esc(explorerAddress(t.mint))}">View on Solana Explorer ↗</a>
     <p class="hint center" style="margin-top:.6rem">${net().isMainnet ? "Mainnet token — real, permanent. Trading opens after the market program is deployed to mainnet." : "Devnet token, no real value. Trade it on the bonding curve above."}</p>`;
   $("modalBackdrop").hidden = false;
+  // Fill fee/supply even if the card had not enriched yet (or RPC hiccuped).
+  enrichOnChain(t).then(() => {
+    if ($("modalBackdrop").hidden) return;
+    if ($("modalFee")) $("modalFee").textContent = t.fee == null ? "unavailable (RPC busy — reopen to retry)" : t.fee.toFixed(1) + "% per transfer";
+    if ($("modalSupply")) $("modalSupply").textContent = t.supply == null ? "unavailable (RPC busy — reopen to retry)" : fmt(Math.round(t.supply));
+  }).catch(() => {});
   loadMarket(t);
 }
 function closeModal() { $("modalBackdrop").hidden = true; }
@@ -377,12 +555,12 @@ async function loadActivityChart(t) {
   const seq = ++chartSeq, conn = connection, key = networkKey;
   const status = () => $("chartStatus");
   try {
-    const sigs = await conn.getSignaturesForAddress(new PublicKey(t.mint), { limit: 50 });
+    const sigs = await rpcRetry(() => conn.getSignaturesForAddress(new PublicKey(t.mint), { limit: 30 }));
     const ok = sigs.filter((s) => !s.err && s.blockTime);
     if (!ok.length) { if (seq === chartSeq && status()) status().textContent = "No on-chain transfers yet"; drawCandles([]); return; }
     // Public RPC has no batch parsed-transactions method; fetch per signature.
-    const txs = await Promise.all(ok.map((s) =>
-      conn.getParsedTransaction(s.signature, { maxSupportedTransactionVersion: 0 }).catch(() => null)));
+    const txs = await mapLimit(ok, 4, (s) =>
+      rpcRetry(() => conn.getParsedTransaction(s.signature, { maxSupportedTransactionVersion: 0 })).catch(() => null));
     if (seq !== chartSeq || key !== networkKey) return; // modal/network changed
     const events = [];
     txs.forEach((tx, i) => {
@@ -409,6 +587,9 @@ async function loadActivityChart(t) {
   }
 }
 function toCandles(events) {
+  events = (events || []).filter((e) => e && Number.isFinite(e.time) && Number.isFinite(e.amount) && e.amount > 0)
+    .sort((a, b) => a.time - b.time);
+  if (!events.length) return [];
   const t0 = events[0].time, t1 = events[events.length - 1].time;
   const buckets = Math.min(24, Math.max(1, events.length));
   const span = Math.max(1, t1 - t0 + 1), width = span / buckets;
@@ -497,6 +678,12 @@ function applyNetworkUI() {
     ? `You are on <strong>Mainnet</strong> — real SOL, permanent tokens. Set your wallet (Phantom/Solflare) to Mainnet too. No real SOL yet? Switch to <strong>Devnet</strong> above and try everything free first.`
     : `No real SOL? Try everything free on <strong>Devnet</strong> first — devnet tokens have no real-world value. Need devnet SOL? <a href="https://faucet.solana.com" target="_blank" rel="noopener" style="color:var(--accent);font-weight:800">Get it from the faucet ↗</a> Ready for real? Switch to <strong>Mainnet</strong> above.`;
   $("tokensTitle").textContent = `🔎 Token Explorer — ${lower}`;
+  if ($("tokensLiveTag")) $("tokensLiveTag").textContent = n.isMainnet
+    ? "📍 Local listing · mainnet market after Colosseum"
+    : "🌍 Global listing · read from on-chain pools";
+  if ($("statPoolsLabel")) $("statPoolsLabel").textContent = `live pools (${lower})`;
+  if ($("setProgramLabel")) $("setProgramLabel").textContent = n.isMainnet
+    ? "Market program (devnet only — mainnet after Colosseum)" : "Market program (devnet)";
   $("tokensHint").innerHTML = n.isMainnet
     ? `🌍 <strong>Global listing is on-chain:</strong> on devnet every token with a RoyaltyMint pool is public to all visitors, read straight from the market program — no backend. The market program is not on mainnet yet, so mainnet tokens below are <em>this browser only</em> (📍 LOCAL) until the mainnet market ships after Colosseum. Supply and fee are read live from mainnet RPC.`
     : `🌍 <strong>Global listing, no backend:</strong> every token with a RoyaltyMint pool is read live from the market program on-chain (<code>getProgramAccounts</code>) — visible to <em>every</em> visitor, any browser. 📍 LOCAL tokens were created in this browser and have no pool yet: <strong>creating a pool = publishing globally</strong>.`;
@@ -516,7 +703,7 @@ function switchNetwork(key) {
   if (!NETWORKS[key] || key === networkKey) return;
   networkKey = key;
   connection = new Connection(net().rpc, "confirmed");
-  globalTokens = []; globalSource = null;
+  globalTokens = []; globalSource = null; royaltyScan = [];
   rebuildTokens();
   applyNetworkUI();
   renderGrid();
@@ -532,6 +719,18 @@ document.querySelectorAll(".net-btn").forEach((b) =>
 
 /* ---------- create form + preview ---------- */
 let imageDataUrl = "";
+function readDecimals() {
+  const raw = $("fDecimals")?.value ?? "6";
+  const v = Number(raw);
+  const err = $("decimalsError");
+  const valid = raw !== "" && Number.isInteger(v) && v >= 0 && v <= 9;
+  if (err) {
+    err.hidden = valid;
+    err.textContent = valid ? "" : `Decimals must be a whole number between 0 and 9 — "${raw}" is not valid. Most creator tokens use 6.`;
+  }
+  $("fDecimals")?.setAttribute("aria-invalid", String(!valid));
+  return valid ? v : null;
+}
 function updatePreview() {
   const fee = Number($("fFee").value);
   $("feeValue").textContent = fee.toFixed(1) + "%";
@@ -543,8 +742,10 @@ function updatePreview() {
   const amt = Math.max(0, Number($("simAmount").value) || 0);
   const cut = (amt * fee) / 100;
   const econ = $("econSummary");
-  const dec = Math.min(9, Math.max(0, Math.floor(Number($("fDecimals")?.value ?? 6)) || 0));
-  if (econ) econ.textContent = `${fmt(Math.max(0, Number($("fSupply").value) || 0))} tokens, ${dec} decimals, full supply to your wallet in the same transaction.`;
+  const dec = readDecimals();
+  if (econ) econ.textContent = dec == null
+    ? "Fix decimals first: whole number 0–9 (most creator tokens use 6)."
+    : `${fmt(Math.max(0, Number($("fSupply").value) || 0))} tokens, ${dec} decimals, full supply to your wallet in the same transaction.`;
   const auth = $("pAuthorities");
   if (auth) auth.textContent = `Mint: ${$("revokeMint")?.checked ? "revoked at creation (fixed supply)" : "your wallet"} · Update: ${$("revokeUpdate")?.checked ? "revoked at creation (immutable)" : "your wallet"} · Freeze: none`;
   updateReview?.();
@@ -593,7 +794,13 @@ $("createForm").addEventListener("submit", async (e) => {
   const uri = $("fUri").value.trim();
   const feePct = Number($("fFee").value);
   const supply = Math.floor(Number($("fSupply").value) || 0);
-  const decimals = Math.min(9, Math.max(0, Math.floor(Number($("fDecimals")?.value ?? 6)) || 0));
+  const decimals = readDecimals();
+  if (decimals == null) {
+    status.textContent = "Decimals must be a whole number between 0 and 9. Fix it in step 2 (Token Economics) — most creator tokens use 6.";
+    toast("Decimals must be a whole number 0–9.", 6000);
+    setWizardStep(2); $("fDecimals")?.focus();
+    return;
+  }
   const socials = [["website", $("fWebsite")?.value.trim()], ["twitter", $("fTwitter")?.value.trim()],
     ["discord", $("fDiscord")?.value.trim()], ["telegram", $("fTelegram")?.value.trim()],
     ["tags", $("fTags")?.value.trim()]].filter(([, v]) => v);
@@ -726,7 +933,7 @@ $("createForm").addEventListener("submit", async (e) => {
     const msg = String(err?.message || err);
     status.textContent = /reject|denied|cancel/i.test(msg)
       ? "Signature rejected in wallet — nothing was created, no SOL spent."
-      : "Failed: " + msg;
+      : friendlyError(err);
     toast("Create failed — see message under the form.", 6000);
   } finally {
     btn.disabled = false;
@@ -780,7 +987,7 @@ function parsePoolState(data, poolPk) {
 }
 async function fetchPool(mintStr, conn = connection) {
   const { pool } = poolPdasSafe(mintStr);
-  const info = await conn.getAccountInfo(pool);
+  const info = await rpcRetry(() => conn.getAccountInfo(pool));
   if (!info) return null;
   return parsePoolState(info.data, pool);
 }
@@ -792,66 +999,95 @@ async function fetchPool(mintStr, conn = connection) {
 async function fetchGlobalPools(conn = connection) {
   if (net().isMainnet) return { pools: [], source: null }; // program not on mainnet yet
   try {
-    const accounts = await conn.getProgramAccounts(marketProgram(), {
+    const accounts = await rpcRetry(() => conn.getProgramAccounts(marketProgram(), {
       filters: [{ dataSize: 128 }],
-    });
+    }));
     const pools = accounts
       .map(({ pubkey, account }) => parsePoolState(account.data, pubkey))
       .filter(Boolean);
     return { pools, source: "getProgramAccounts" };
   } catch { /* RPC refused — fall through to program history */ }
-  const sigs = await conn.getSignaturesForAddress(marketProgram(), { limit: 100 });
+  const sigs = await rpcRetry(() => conn.getSignaturesForAddress(marketProgram(), { limit: 100 }));
   const ok = sigs.filter((x) => !x.err);
-  const txs = await Promise.all(ok.map((x) =>
-    conn.getTransaction(x.signature, { maxSupportedTransactionVersion: 0 }).catch(() => null)));
+  const txs = await mapLimit(ok, 4, (x) =>
+    rpcRetry(() => conn.getTransaction(x.signature, { maxSupportedTransactionVersion: 0 })).catch(() => null));
   const mints = new Set();
   for (const tx of txs)
     for (const line of tx?.meta?.logMessages || []) {
       const m = line.match(/RM_POOL_INIT mint=(\S+)/);
       if (m) mints.add(m[1]);
     }
-  const pools = (await Promise.all([...mints].map((m) => fetchPool(m, conn).catch(() => null))))
+  const pools = (await mapLimit([...mints], 3, (m) => fetchPool(m, conn).catch(() => null)))
     .filter(Boolean);
   return { pools, source: "program-history" };
 }
 let globalSeq = 0;
+let globalLoading = false;
 async function loadGlobalTokens() {
   const seq = ++globalSeq, conn = connection, key = networkKey;
-  try {
-    const { pools, source } = await fetchGlobalPools(conn);
-    if (seq !== globalSeq || key !== networkKey) return;
-    globalSource = source;
-    globalTokens = pools.map((pool) => ({
+  if (NETWORKS[key].isMainnet) {
+    globalTokens = []; globalSource = null; globalLoading = false;
+    rebuildTokens(); renderGrid(); enrichAndRender();
+    return;
+  }
+  // Render last-known global listing instantly, then refresh in background.
+  const cached = cachePeek(`global-pools:${key}`);
+  if (cached?.data?.pools?.length && !globalTokens.length) {
+    globalTokens = cached.data.pools.map((pool) => ({
       mint: pool.mint, name: null, symbol: null, desc: "", image: "",
       creator: pool.creator, createdAt: 0, fee: null, supply: null,
       global: true, pool, price: pool.price,
     }));
-  } catch {
-    if (seq !== globalSeq || key !== networkKey) return;
-    globalTokens = []; globalSource = null; // RPC down: local list still shows
+    globalSource = cached.data.source;
+    rebuildTokens(); renderGrid();
   }
+  globalLoading = true; renderGrid();
+  try {
+    const { pools, source } = await cachedRpc(`global-pools:${key}`, 60_000,
+      () => fetchGlobalPools(conn), "Loading global tokens…");
+    if (seq !== globalSeq || key !== networkKey) return;
+    globalSource = source;
+    if (pools.length || !globalTokens.length) {
+      globalTokens = pools.map((pool) => ({
+        mint: pool.mint, name: null, symbol: null, desc: "", image: "",
+        creator: pool.creator, createdAt: 0, fee: null, supply: null,
+        global: true, pool, price: pool.price,
+      }));
+    } // empty refresh while we had data = RPC hiccup; keep showing old listing
+  } catch (e) {
+    if (seq !== globalSeq || key !== networkKey) return;
+    // Keep previous globalTokens — never blank the Explorer on a 429.
+    if (!globalTokens.length) toast(friendlyError(e), 6000);
+  } finally {
+    if (seq === globalSeq && key === networkKey) globalLoading = false;
+  }
+  if (seq !== globalSeq || key !== networkKey) return;
   rebuildTokens();
   renderGrid();
   enrichAndRender();
 }
 async function fetchTrades(mintStr, conn = connection, limit = 50) {
-  const { pool } = poolPdasSafe(mintStr);
-  const sigs = await conn.getSignaturesForAddress(pool, { limit });
-  const ok = sigs.filter((x) => !x.err && x.blockTime);
-  const txs = await Promise.all(ok.map((x) =>
-    conn.getTransaction(x.signature, { maxSupportedTransactionVersion: 0 }).catch(() => null)));
-  const trades = [];
-  txs.forEach((tx, i) => {
-    for (const line of tx?.meta?.logMessages || []) {
-      const m = line.match(/RM_TRADE side=(buy|sell) mint=\S+ sol=(\d+) tokens=(\d+) price_e6=(\d+)/);
-      if (m) trades.push({
-        side: m[1], sol: Number(m[2]) / LAMPORTS_PER_SOL,
-        tokens: Number(m[3]), price: Number(m[4]) / 1e6 / LAMPORTS_PER_SOL,
-        time: ok[i].blockTime, signature: ok[i].signature,
-      });
-    }
-  });
-  return trades.sort((a, b) => a.time - b.time);
+  const key = networkKey;
+  return cachedRpc(`trades:${key}:${mintStr}:${limit}`, 60_000, async () => {
+    const { pool } = poolPdasSafe(mintStr);
+    const sigs = await conn.getSignaturesForAddress(pool, { limit });
+    const ok = sigs.filter((x) => !x.err && x.blockTime);
+    const txs = await mapLimit(ok, 4, (x) =>
+      rpcRetry(() => conn.getTransaction(x.signature, { maxSupportedTransactionVersion: 0 })).catch(() => null));
+    const trades = [];
+    txs.forEach((tx, i) => {
+      if (!tx || !ok[i]?.blockTime) return;
+      for (const line of tx?.meta?.logMessages || []) {
+        const m = line.match(/RM_TRADE side=(buy|sell) mint=\S+ sol=(\d+) tokens=(\d+) price_e6=(\d+)/);
+        if (m) trades.push({
+          side: m[1], sol: Number(m[2]) / LAMPORTS_PER_SOL,
+          tokens: Number(m[3]), price: Number(m[4]) / 1e6 / LAMPORTS_PER_SOL,
+          time: ok[i].blockTime, signature: ok[i].signature,
+        });
+      }
+    });
+    return trades.filter((x) => Number.isFinite(x.time) && x.price > 0).sort((a, b) => a.time - b.time);
+  }, "Loading trade history…");
 }
 const fmtPrice = (v) => v >= 0.001 ? v.toFixed(6) : v.toExponential(2);
 
@@ -883,7 +1119,7 @@ async function loadMarket(t) {
     const mcap = t.supply ? pool.price * t.supply : null;
     box.innerHTML = `
       <div class="price-line"><span>Price</span><strong>${fmtPrice(pool.price)} SOL</strong>
-      <span>Market cap</span><strong>${mcap == null ? "…" : mcap.toFixed(4) + " SOL"}</strong></div>
+      <span>Market cap</span><strong>${mcap == null ? "loading…" : mcap.toFixed(4) + " SOL"}</strong></div>
       <div class="price-line"><span>Pool SOL</span><strong>${pool.solReserve.toFixed(4)}</strong>
       <span>Pool tokens</span><strong>${fmt(Math.round(pool.tokenReserve))}</strong></div>
       <div class="trade-tabs">
@@ -915,7 +1151,14 @@ async function loadMarket(t) {
       : "Pool live — no trades yet, be the first";
     drawCandles(toCandles(trades.map((x) => ({ time: x.time, amount: x.price }))), fmtPrice);
   } catch (e) {
-    box.innerHTML = `<p class="hint">Market could not load from RPC: ${esc(e?.message || e)}</p>`;
+    box.innerHTML = `<p class="hint">${esc(friendlyError(e))}</p>
+      <button class="btn btn-primary btn-block" id="marketRetryBtn" style="margin-top:.7rem">↻ Retry loading market</button>`;
+    if ($("chartStatus")) $("chartStatus").textContent = "RPC busy — retry in a few seconds";
+    drawCandles(t.trades?.length ? toCandles(t.trades.map((x) => ({ time: x.time, amount: x.price }))) : [], fmtPrice);
+    $("marketRetryBtn")?.addEventListener("click", () => {
+      box.innerHTML = `<p class="hint">${loadingHTML("Retrying market load…")}</p>`;
+      loadMarket(t);
+    });
   }
 }
 function quoteBuy(pool, solIn) {
@@ -983,7 +1226,7 @@ async function createPool(t) {
     await loadGlobalTokens();
     await loadMarket(t); refreshBalance();
   } catch (e) {
-    status.textContent = "Failed: " + (e?.message || e);
+    status.textContent = friendlyError(e);
   }
 }
 async function executeTrade(t) {
@@ -1042,71 +1285,82 @@ async function executeTrade(t) {
   } catch (e) {
     const msg = String(e?.message || e);
     status.textContent = /reject|denied|cancel/i.test(msg)
-      ? "Signature rejected — nothing traded." : "Failed: " + msg;
+      ? "Signature rejected — nothing traded." : friendlyError(e);
   }
 }
 
 /* ---------- Explore plugins (real RPC / wallet data only) ---------- */
 async function rpcTokenInfo(mintStr) {
-  const mintPk = new PublicKey(mintStr.trim());
-  const info = await getMint(connection, mintPk, "confirmed", TOKEN_2022_PROGRAM_ID);
-  const feeCfg = getTransferFeeConfig(info);
-  const meta = await getTokenMetadata(connection, mintPk, "confirmed", TOKEN_2022_PROGRAM_ID).catch(() => null);
-  return {
-    mint: mintPk.toBase58(), name: meta?.name || null, symbol: meta?.symbol || null,
-    decimals: info.decimals, supply: Number(info.supply) / 10 ** info.decimals,
-    creatorFeePct: feeCfg ? feeCfg.newerTransferFee.transferFeeBasisPoints / 100 : 0,
-  };
+  const mintPk = parseMintInput(mintStr);
+  const mint = mintPk.toBase58(), key = networkKey;
+  return cachedRpc(`mint-info:${key}:${mint}`, 60_000, async () => {
+    const infos = await connection.getMultipleAccountsInfo([mintPk]);
+    if (!infos[0]) throw new Error("Mint account not found on " + NETWORKS[key].label + ". Check the address and network.");
+    const probe = { mint, name: null, symbol: null, desc: "", image: "", global: false, genesis: mint === GENESIS_MINT };
+    parseMintAccount(probe, mintPk, infos[0]);
+    // Known/local/global listing names win over a missing metadata extension
+    // (the genesis mint predates metadata — ).
+    const known = tokens.find((t) => t.mint === mint);
+    return {
+      mint, name: known?.name || probe.name, symbol: known?.symbol || probe.symbol,
+      decimals: probe.decimals, supply: probe.supply,
+      creatorFeePct: probe.fee ?? 0,
+    };
+  }, "Reading mint from RPC…");
 }
+function pluginBusy(out, label) { out.innerHTML = loadingHTML(label); }
 $("plugFeeBtn")?.addEventListener("click", async () => {
-  const out = $("plugFeeOut");
+  const out = $("plugFeeOut"); pluginBusy(out, "Reading creator fee on-chain…");
   try {
     const t = await rpcTokenInfo($("plugFeeMint").value);
     const amt = Number($("plugFeeAmount").value) || 0;
     const fee = amt * t.creatorFeePct / 100;
-    out.textContent = `$${t.symbol || "?"} creator fee on-chain: ${t.creatorFeePct}%\nTransfer ${fmt(amt)} → receiver gets ${fmt(Math.round((amt - fee) * 100) / 100)}, creator earns ${fmt(Math.round(fee * 100) / 100)} automatically.`;
-  } catch (e) { out.textContent = "Could not read mint from RPC: " + (e?.message || e); }
+    out.textContent = `$${t.symbol} (${t.name}) creator fee on-chain: ${t.creatorFeePct}%\nTransfer ${fmt(amt)} → receiver gets ${fmt(Math.round((amt - fee) * 100) / 100)}, creator earns ${fmt(Math.round(fee * 100) / 100)} automatically.`;
+  } catch (e) { out.textContent = friendlyError(e); }
 });
 $("plugPortfolioBtn")?.addEventListener("click", async () => {
   const out = $("plugPortfolioOut");
-  if (!(await ensureWallet())) { out.textContent = "Connect your wallet first."; return; }
+  if (!(await ensureWallet())) { out.textContent = "Connect your wallet first — pick Phantom or Solflare in the dialog."; return; }
   try {
-    out.textContent = "Loading from RPC…";
-    const res = await connection.getParsedTokenAccountsByOwner(wallet.publicKey, { programId: TOKEN_2022_PROGRAM_ID });
+    pluginBusy(out, "Loading portfolio from RPC…");
+    const res = await rpcRetry(() => connection.getParsedTokenAccountsByOwner(wallet.publicKey, { programId: TOKEN_2022_PROGRAM_ID }));
     const rows = res.value.map(({ account }) => {
       const i = account.data.parsed.info;
       return { mint: i.mint, amount: i.tokenAmount.uiAmount || 0 };
     }).filter((r) => r.amount > 0);
-    const sol = await connection.getBalance(wallet.publicKey) / LAMPORTS_PER_SOL;
+    const sol = await rpcRetry(() => connection.getBalance(wallet.publicKey)) / LAMPORTS_PER_SOL;
     out.textContent = `Wallet ${short(wallet.publicKey.toBase58())} · ${sol.toFixed(4)} SOL (${net().label})\n` +
       (rows.length ? rows.map((r) => `${short(r.mint)}  ${fmt(r.amount)}`).join("\n") : "No Token-2022 balances.");
-  } catch (e) { out.textContent = "RPC error: " + (e?.message || e); }
+  } catch (e) { out.textContent = friendlyError(e); }
 });
 $("plugExploreBtn")?.addEventListener("click", async () => {
-  const out = $("plugExploreOut");
+  const out = $("plugExploreOut"); pluginBusy(out, "Exploring mint on-chain…");
   try {
     const t = await rpcTokenInfo($("plugExploreMint").value);
     const pool = net().isMainnet ? null : await fetchPool(t.mint).catch(() => null);
-    out.textContent = `${t.name || "Unknown"} ($${t.symbol || "?"})\nMint: ${t.mint}\nSupply: ${fmt(t.supply)} · Decimals: ${t.decimals}\nCreator fee: ${t.creatorFeePct}% per transfer\nPool price: ${pool ? fmtPrice(pool.price) + " SOL · mcap " + (pool.price * t.supply).toFixed(4) + " SOL" : "no pool yet"}`;
-  } catch (e) { out.textContent = "Could not read mint from RPC: " + (e?.message || e); }
+    out.textContent = `${t.name} ($${t.symbol})\nMint: ${t.mint}\nSupply: ${fmt(t.supply)} · Decimals: ${t.decimals}\nCreator fee: ${t.creatorFeePct}% per transfer\nPool price: ${pool ? fmtPrice(pool.price) + " SOL · mcap " + (pool.price * t.supply).toFixed(4) + " SOL" : "no pool yet"}`;
+  } catch (e) { out.textContent = friendlyError(e); }
 });
 $("plugTradesBtn")?.addEventListener("click", async () => {
-  const out = $("plugTradesOut");
+  const out = $("plugTradesOut"); pluginBusy(out, "Loading pool trades…");
   try {
-    const trades = await fetchTrades($("plugTradesMint").value.trim());
+    const mintPk = parseMintInput($("plugTradesMint").value);
+    const trades = await fetchTrades(mintPk.toBase58());
     out.textContent = trades.length
       ? trades.slice(-20).reverse().map((x) =>
           `${new Date(x.time * 1000).toLocaleString()} ${x.side.toUpperCase()} ${x.sol.toFixed(4)} SOL @ ${fmtPrice(x.price)} SOL`).join("\n")
       : "No pool trades yet for this mint.";
-  } catch (e) { out.textContent = "RPC error: " + (e?.message || e); }
+  } catch (e) { out.textContent = friendlyError(e); }
 });
 $("plugHoldersBtn")?.addEventListener("click", async () => {
-  const out = $("plugHoldersOut");
+  const out = $("plugHoldersOut"); pluginBusy(out, "Loading top holders…");
   try {
-    const res = await connection.getTokenLargestAccounts(new PublicKey($("plugHoldersMint").value.trim()));
+    const mintPk = parseMintInput($("plugHoldersMint").value);
+    const res = await cachedRpc(`holders:${networkKey}:${mintPk.toBase58()}`, 60_000,
+      () => connection.getTokenLargestAccounts(mintPk), "Loading top holders…");
     out.textContent = res.value.filter((a) => a.uiAmount > 0)
       .map((a, i) => `#${i + 1} ${short(a.address.toBase58())}  ${fmt(a.uiAmount)}`).join("\n") || "No holders found.";
-  } catch (e) { out.textContent = "RPC error: " + (e?.message || e); }
+  } catch (e) { out.textContent = friendlyError(e); }
 });
 const PLUGINS_KEY = "royalty-mint:community-plugins:v1";
 function renderCommunityPlugins() {
@@ -1369,9 +1623,9 @@ async function scanRoyalties() {
   royaltyScan = [];
   if (!wallet) return royaltyScan;
   const me = wallet.publicKey.toBase58(), conn = connection, key = networkKey;
+  await enrichTokens(tokens, conn, key).catch(() => {});
   for (const t of tokens) {
     if (t.genesis && t.creator !== me) continue;
-    await enrichOnChain(t, conn).catch(() => {});
     const mine = t.withdrawAuthority === me || t.creator === me;
     if (!mine) continue;
     let withheld = 0; const sources = [];
@@ -1381,7 +1635,8 @@ async function scanRoyalties() {
       // honestly bounded — smaller holders may hold additional withheld fees).
       const mintPk = new PublicKey(t.mint);
       const candidates = new Map();
-      const largest = await conn.getTokenLargestAccounts(mintPk).catch(() => null);
+      const largest = await cachedRpc(`holders:${key}:${t.mint}`, 60_000,
+        () => conn.getTokenLargestAccounts(mintPk), "Scanning withheld fees…").catch(() => null);
       for (const a of largest?.value || []) candidates.set(a.address.toBase58(), a.address);
       if (!net().isMainnet) {
         const { vault } = poolPdasSafe(t.mint);
@@ -1390,7 +1645,7 @@ async function scanRoyalties() {
       const myAta = getAssociatedTokenAddressSync(mintPk, wallet.publicKey, false, TOKEN_2022_PROGRAM_ID);
       candidates.set(myAta.toBase58(), myAta);
       const keys = [...candidates.values()];
-      const infos = await conn.getMultipleAccountsInfo(keys);
+      const infos = await rpcRetry(() => conn.getMultipleAccountsInfo(keys));
       infos.forEach((account, i) => {
         if (!account) return;
         try {
@@ -1437,7 +1692,7 @@ async function claimRoyalties(entry, btn) {
     await refreshDashboard(true);
   } catch (e) {
     const msg = String(e?.message || e);
-    toast(/reject|denied|cancel/i.test(msg) ? "Claim signature rejected — nothing moved." : "Claim failed: " + msg, 7000);
+    toast(/reject|denied|cancel/i.test(msg) ? "Claim signature rejected — nothing moved." : friendlyError(e), 7000);
     btn.disabled = false; btn.textContent = `Claim $${t.symbol} fees`;
   }
 }
@@ -1471,7 +1726,7 @@ function renderRevenue() {
       const total = r.withheld + r.mintWithheld;
       return `<div class="rev-row">
         <div class="rev-row-head"><strong>$${esc(r.token.symbol)} — ${esc(r.token.name)}</strong><strong>${fmt(Math.round(total * 1000) / 1000)} claimable</strong></div>
-        <span class="hint">Withheld in ${r.sources.length} scanned holder account(s) (largest holders + vault): ${fmt(Math.round(r.withheld * 1000) / 1000)} · already in mint: ${fmt(Math.round(r.mintWithheld * 1000) / 1000)} · fee ${r.token.fee == null ? "…" : r.token.fee.toFixed(1) + "%"}</span>
+        <span class="hint">Withheld in ${r.sources.length} scanned holder account(s) (largest holders + vault): ${fmt(Math.round(r.withheld * 1000) / 1000)} · already in mint: ${fmt(Math.round(r.mintWithheld * 1000) / 1000)} · fee ${r.token.fee == null ? "loading…" : r.token.fee.toFixed(1) + "%"}</span>
         <button class="btn btn-primary btn-block" data-claim="${i}" ${total > 0 ? "" : "disabled"}>${total > 0 ? `Claim $${esc(r.token.symbol)} fees` : "Nothing to claim yet"}</button>
       </div>`;
     }).join("");
@@ -1510,9 +1765,11 @@ async function refreshDashboard(rescan = false) {
   const claims = loadClaims().filter((c) => c.network === key);
   $("dClaimedNote").textContent = claims.length
     ? `Withdrawn so far (this browser): ${claims.map((c) => `${fmt(Math.round(c.amount * 1000) / 1000)} $${c.symbol}`).join(" · ")}` : "";
-  if (wallet && (rescan || true)) {
-    $("dClaimable").textContent = "scanning…";
-    await scanRoyalties().catch(() => {});
+  if (wallet) {
+    const prevScan = royaltyScan;
+    if (!royaltySummary()) $("dClaimable").innerHTML = loadingHTML("scanning…");
+    try { await scanRoyalties(); }
+    catch { royaltyScan = prevScan; } // keep last good scan on RPC failure
     if (seq !== dashSeq || key !== networkKey) return;
   }
   const summary = royaltySummary();
@@ -1527,16 +1784,17 @@ async function refreshDashboard(rescan = false) {
       : "No claimable royalties for this wallet on this network.")
     : "Connect your wallet first.";
   $("dashAnalytics").textContent = tokens.length
-    ? tokens.map((t) => `$${t.symbol} · fee ${t.fee == null ? "…" : t.fee.toFixed(1) + "%"} · supply ${t.supply == null ? "…" : fmt(Math.round(t.supply))} · price ${t.price == null ? "no pool" : fmtPrice(t.price) + " SOL"} · volume ${(t.volume || 0).toFixed(4)} SOL · holders(top) ${t.holders ?? "…"}`).join("\n")
+    ? tokens.map((t) => `$${t.symbol} · fee ${t.fee == null ? "loading…" : t.fee.toFixed(1) + "%"} · supply ${t.supply == null ? "…" : fmt(Math.round(t.supply))} · price ${t.price == null ? "no pool" : fmtPrice(t.price) + " SOL"} · volume ${(t.volume || 0).toFixed(4)} SOL · holders(top) ${t.holders ?? "…"}`).join("\n")
     : "No tokens listed on this network yet.";
   if (wallet) {
     try {
-      const sigs = await connection.getSignaturesForAddress(wallet.publicKey, { limit: 10 });
+      const sigs = await cachedRpc(`wallet-sigs:${key}:${wallet.publicKey.toBase58()}`, 30_000,
+        () => connection.getSignaturesForAddress(wallet.publicKey, { limit: 10 }), "Loading transactions…");
       if (seq !== dashSeq || key !== networkKey) return;
       $("dashTx").innerHTML = sigs.length ? sigs.map((s) =>
         `${s.err ? "🔴" : "🟢"} ${s.blockTime ? new Date(s.blockTime * 1000).toLocaleString() : ""} <a target="_blank" rel="noopener" href="${explorerTx(s.signature)}">${short(s.signature)} ↗</a>${s.err ? " failed" : ""}`).join("<br>")
         : "No transactions for this wallet on this network yet.";
-    } catch { $("dashTx").textContent = "RPC could not load transactions."; }
+    } catch (e) { $("dashTx").textContent = friendlyError(e); }
   } else {
     $("dashTx").textContent = "Connect your wallet to see its real transaction history.";
   }
@@ -1573,7 +1831,7 @@ function updateReview() {
   el.innerHTML = `
     <li><span>Name</span><strong>${esc($("fName").value.trim() || "—")}</strong></li>
     <li><span>Symbol</span><strong>$${esc(($("fSymbol").value.trim() || "—").toUpperCase())}</strong></li>
-    <li><span>Supply</span><strong>${fmt(Math.max(0, Number($("fSupply").value) || 0))} · ${Math.min(9, Math.max(0, Math.floor(Number($("fDecimals")?.value ?? 6)) || 0))} decimals</strong></li>
+    <li><span>Supply</span><strong>${fmt(Math.max(0, Number($("fSupply").value) || 0))} · ${readDecimals() ?? "⚠️ invalid"} decimals</strong></li>
     <li><span>Authorities</span><strong>Mint ${$("revokeMint")?.checked ? "revoked (fixed supply)" : "kept"} · Freeze none · Update ${$("revokeUpdate")?.checked ? "revoked (immutable)" : "kept"}</strong></li>
     <li><span>Social links on-chain</span><strong>${["fWebsite","fTwitter","fDiscord","fTelegram"].filter((id) => $(id)?.value.trim()).length} link(s)</strong></li>
     <li><span>Creator royalty</span><strong>${fee.toFixed(1)}% per transfer</strong></li>
@@ -1601,6 +1859,10 @@ $("wizNext")?.addEventListener("click", () => {
   }
   if (wizStep === 2 && !(Number($("fSupply").value) >= 1)) {
     toast("Supply must be at least 1."); return;
+  }
+  if (wizStep === 2 && readDecimals() == null) {
+    toast("Decimals must be a whole number between 0 and 9.", 6000);
+    $("fDecimals")?.focus(); return;
   }
   setWizardStep(wizStep + 1);
 });

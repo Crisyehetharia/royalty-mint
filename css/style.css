@@ -275,3 +275,38 @@ footer a{color:#c4b5fd;font-weight:700}
 .price-row:hover{background:rgba(139,92,255,.08)}
 .dash-side{background:linear-gradient(180deg,#1b0f3d,#0d0a24)}
 @media(max-width:640px){.earn-hero{flex-direction:column;align-items:stretch}.btn-withdraw{width:100%}}
+
+/* --- live-test fixes: loading, mobile nav, overflow, anchors --- */
+html,body{max-width:100%;overflow-x:hidden}
+section[id]{scroll-margin-top:104px}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(196,181,253,.35);border-top-color:var(--accent2);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-3px;margin-right:.45rem}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rpc-status{position:fixed;right:1rem;bottom:1rem;z-index:55;background:rgba(18,13,46,.96);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:.55rem .95rem;font-weight:800;font-size:.85rem;box-shadow:0 10px 30px rgba(0,0,0,.45);max-width:calc(100vw - 2rem)}
+.field-error{color:var(--red);font-weight:800;font-size:.85rem}
+input[aria-invalid="true"]{outline:2px solid var(--red)}
+.nav-toggle{display:none;margin-left:auto;padding:.5rem .85rem}
+.toast{max-height:38vh;overflow:auto;overflow-wrap:anywhere}
+.trend-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.modal{max-width:min(540px,calc(100vw - 2rem))}
+img,canvas,table,pre{max-width:100%}
+.wallet-install{display:grid;gap:.8rem;margin-top:1rem}
+.wallet-install .btn{text-align:center}
+@media(max-width:980px){
+  section[id]{scroll-margin-top:150px}
+  .topbar{flex-wrap:wrap}
+  .nav-toggle{display:inline-block}
+  .nav{display:none;width:100%;order:10;flex-direction:column;gap:.2rem;background:rgba(13,10,36,.98);border:1px solid var(--border);border-radius:14px;padding:.7rem}
+  .nav.is-open{display:flex}
+  .nav a{padding:.65rem .8rem;border-radius:10px}
+  .nav a:hover{background:rgba(139,92,255,.14)}
+  .wallet-box{margin-left:0}
+}
+@media(max-width:640px){
+  .toast{left:1rem;right:1rem;transform:none;bottom:4.6rem;border-radius:16px}
+  .rpc-status{left:1rem;right:auto;bottom:1rem}
+  .trend-table{min-width:620px}
+  .hero-stats div{min-width:0}
+  .search-row select{width:100%}
+  .modal-backdrop{padding:.6rem}
+  .modal{padding:1.2rem}
+}

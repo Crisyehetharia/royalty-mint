@@ -27,7 +27,8 @@
     <button type="button" class="net-btn net-btn-mainnet" data-network="mainnet" aria-pressed="false">Mainnet</button>
   </div>
   <span class="devnet-tag" id="networkTag">DEVNET · LIVE</span>
-  <nav class="nav">
+  <button class="btn btn-ghost nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav">☰</button>
+  <nav class="nav" id="mainNav">
     <a href="#dashboard">Dashboard</a>
     <a href="#tokens">Explorer</a>
     <a href="#create">Create</a>
@@ -56,7 +57,7 @@
       </div>
       <div class="hero-stats">
         <div><strong id="statTokens">—</strong><span>global tokens (on-chain pools)</span></div>
-        <div><strong id="statPools">—</strong><span>live pools (devnet)</span></div>
+        <div><strong id="statPools">—</strong><span id="statPoolsLabel">live pools (devnet)</span></div>
         <div><strong id="statVolume">—</strong><span>real trade volume (SOL)</span></div>
       </div>
       <p class="hint" id="heroHint" style="margin-top:1rem">No real SOL? Try everything free on <strong>Devnet</strong> first — devnet tokens have no real-world value. Need devnet SOL? <a href="https://faucet.solana.com" target="_blank" rel="noopener" class="accent-link">Get it from the faucet ↗</a> Ready for real? Switch to <strong>Mainnet</strong> above.</p>
@@ -144,7 +145,7 @@
           <ul class="preview-list">
             <li><span>Network</span><strong id="setNetwork">Solana DEVNET</strong></li>
             <li><span>Wallet</span><strong id="setWallet">Not connected</strong></li>
-            <li><span>Market program (devnet)</span><strong style="word-break:break-all">EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9</strong></li>
+            <li><span id="setProgramLabel">Market program (devnet)</span><strong style="word-break:break-all">EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9</strong></li>
           </ul>
           <div class="proof-links">
             <a class="btn btn-ghost" href="#agents">AI Agent key</a>
@@ -161,7 +162,7 @@
   <section id="tokens" class="section">
     <div class="section-head">
       <h2 id="tokensTitle">🔎 Token Explorer — devnet</h2>
-      <span class="live-tag">🌍 Global listing · read from on-chain pools</span>
+      <span class="live-tag" id="tokensLiveTag">🌍 Global listing · read from on-chain pools</span>
     </div>
     <p class="hint" id="tokensHint" style="margin-bottom:1rem">🌍 <strong>Global listing, no backend:</strong> every token with a RoyaltyMint pool is read live from the market program on-chain — visible to every visitor, any browser. 📍 LOCAL tokens have no pool yet: <strong>creating a pool = publishing globally</strong>.</p>
     <div class="search-row">
@@ -180,10 +181,10 @@
       <button class="exp-tab" data-sort="royalty">👑 Top Royalty</button>
     </div>
     <div class="trend-wrap card">
-      <div class="chart-head"><strong>🔥 Trending</strong><span>global pools · % from real trade price history</span></div>
+      <div class="chart-head"><strong id="trendTitle">🔥 Trending</strong><span>global pools · % from real trade price history</span></div>
       <div class="trend-scroll"><table class="trend-table">
         <thead><tr><th>Project</th><th>Market Cap</th><th>1H</th><th>6H</th><th>24H</th><th>TXN</th><th>Age</th></tr></thead>
-        <tbody id="trendBody"><tr><td colspan="7" class="hint">Loading global pools from chain…</td></tr></tbody>
+        <tbody id="trendBody"><tr><td colspan="7" class="hint"><span class="spinner" aria-hidden="true"></span> Loading global pools from chain…</td></tr></tbody>
       </table></div>
       <p class="hint">Market cap in SOL from pool price × on-chain supply. “—” means not enough real trade history yet — never invented.</p>
     </div>
@@ -221,17 +222,17 @@
             <span class="hint">Preview + listing image are saved in this browser. On-chain metadata stores name, symbol, description and the URI below — image upload to IPFS is roadmap step 6.</span>
           </label>
           <label>Metadata / image URI (optional)
-            <input type="url" id="fUri" maxlength="200" placeholder="https://… (stored on-chain)">
+            <input type="url" id="fUri" maxlength="500" placeholder="https://… (stored on-chain)">
           </label>
           <label>Tags (comma separated, stored on-chain)
             <input type="text" id="fTags" maxlength="80" placeholder="e.g. community, creator, solana">
           </label>
           <div class="fee-sim"><h4>🔗 Add Social Links</h4>
             <p class="hint" style="margin-bottom:.7rem">Stored in on-chain token metadata — visible to every wallet and explorer.</p>
-            <label>Website<input type="url" id="fWebsite" maxlength="120" placeholder="https://…"></label>
-            <label>X / Twitter<input type="url" id="fTwitter" maxlength="120" placeholder="https://x.com/yourhandle"></label>
-            <label>Discord<input type="url" id="fDiscord" maxlength="120" placeholder="https://discord.gg/invite"></label>
-            <label>Telegram<input type="url" id="fTelegram" maxlength="120" placeholder="https://t.me/yourchannel"></label>
+            <label>Website<input type="url" id="fWebsite" maxlength="500" placeholder="https://…"></label>
+            <label>X / Twitter<input type="url" id="fTwitter" maxlength="500" placeholder="https://x.com/yourhandle"></label>
+            <label>Discord<input type="url" id="fDiscord" maxlength="500" placeholder="https://discord.gg/invite"></label>
+            <label>Telegram<input type="url" id="fTelegram" maxlength="500" placeholder="https://t.me/yourchannel"></label>
           </div>
         </fieldset>
 
@@ -243,7 +244,7 @@
           </label>
           <label>Decimals
             <input type="number" id="fDecimals" min="0" max="9" value="6">
-            <span class="hint">Most creator tokens use 6. This is permanent on-chain.</span>
+            <span class="hint">Most creator tokens use 6. Whole number 0–9. This is permanent on-chain.</span><span class="field-error" id="decimalsError" hidden></span>
           </label>
           <div class="fee-sim"><h4>🔐 Authorities</h4>
             <p class="hint" style="margin-bottom:.7rem">Revoking is permanent and happens in the same creation transaction — no extra platform fee.</p>
@@ -524,6 +525,7 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
   </div>
 </div>
 
+<div class="rpc-status" id="rpcStatus" hidden><span class="spinner" aria-hidden="true"></span><span id="rpcStatusText">Loading on-chain data…</span></div>
 <div class="toast" id="toast" hidden></div>
 
 <script type="module" src="js/app.js"></script>

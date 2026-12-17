@@ -39,7 +39,6 @@ main{max-width:1180px;margin:0 auto;padding:0 5vw 4rem}
 .section{padding:2.8rem 0}
 .section-head{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1.3rem}
 .section-head h2{font-size:1.7rem;letter-spacing:-.02em}
-.demo-tag{background:#3a2a00;color:#ffd23c;border:1px solid #6b5200;padding:.2rem .7rem;border-radius:999px;font-size:.78rem;font-weight:800}
 .search-row{display:flex;gap:.8rem;margin-bottom:1.2rem;flex-wrap:wrap}
 input,select,textarea{background:var(--bg2);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:.7rem .9rem;font:inherit;width:100%}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent}
@@ -101,4 +100,17 @@ footer{border-top:1px solid var(--border);padding:2rem 5vw;text-align:center;col
 .wallet-balance{color:var(--accent);font-weight:800;font-size:.85rem;white-space:nowrap}
 .btn:disabled{opacity:.55;cursor:wait;transform:none}
 img.token-img{object-fit:cover}
-@media(max-width:820px){.wallet-balance{display:none}.devnet-tag{display:none}}
+.network-toggle{display:flex;background:var(--bg2);border:1px solid var(--border);border-radius:999px;padding:3px;gap:3px;flex-shrink:0}
+.net-btn{border:none;background:transparent;color:var(--muted);font:inherit;font-weight:900;font-size:.82rem;padding:.35rem .9rem;border-radius:999px;cursor:pointer}
+.net-btn:hover{color:var(--text)}
+.net-btn.is-active{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#04150b}
+.net-btn-mainnet.is-active{background:linear-gradient(90deg,var(--pink),#ff7a3c);color:#1a0500}
+.net-btn:disabled{opacity:.55;cursor:wait}
+.devnet-tag.is-mainnet{background:rgba(255,60,166,.14);color:var(--pink);border-color:rgba(255,60,166,.55)}
+.mainnet-warning{background:rgba(255,60,166,.08);border:1px solid rgba(255,60,166,.55);border-radius:12px;padding:1rem;margin-bottom:1rem}
+.mainnet-warning strong{color:var(--pink)}
+.mainnet-warning p{color:var(--muted);font-size:.9rem;margin:.45rem 0 .8rem}
+.mainnet-warning p strong{color:var(--text)}
+.form label.mainnet-confirm{display:flex;gap:.6rem;align-items:flex-start;font-weight:700;font-size:.92rem;margin-bottom:0;cursor:pointer}
+.mainnet-confirm input{width:auto;margin-top:.25rem;accent-color:var(--pink)}
+@media(max-width:820px){.wallet-balance{display:none}.devnet-tag{display:none}.topbar{flex-wrap:wrap;gap:.7rem}.wallet-box{margin-left:0}}

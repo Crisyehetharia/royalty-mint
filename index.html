@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RoyaltyMint — Creator Tokens with Unbypassable Royalties</title>
-<meta name="description" content="Launch a Token-2022 creator token on Solana devnet. The transfer fee lives inside the token itself, so creator royalties cannot be bypassed. By alifuru.">
+<meta name="description" content="Launch a Token-2022 creator token on Solana — try free on devnet, go live on mainnet. The transfer fee lives inside the token itself, so creator royalties cannot be bypassed. By alifuru.">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
 <script type="importmap">
@@ -22,7 +22,11 @@
 
 <header class="topbar">
   <a class="logo" href="#"><span class="logo-mark">👑</span> Royalty<span class="logo-accent">Mint</span></a>
-  <span class="devnet-tag">DEVNET · LIVE</span>
+  <div class="network-toggle" role="group" aria-label="Solana network">
+    <button type="button" class="net-btn is-active" data-network="devnet" aria-pressed="true">Devnet</button>
+    <button type="button" class="net-btn net-btn-mainnet" data-network="mainnet" aria-pressed="false">Mainnet</button>
+  </div>
+  <span class="devnet-tag" id="networkTag">DEVNET · LIVE</span>
   <nav class="nav">
     <a href="#tokens">Tokens</a>
     <a href="#create">Create</a>
@@ -37,9 +41,9 @@
 
 <main>
   <section class="hero">
-    <div class="hero-badge">⚡ Solana Token-2022 · Live on devnet</div>
+    <div class="hero-badge" id="heroBadge">⚡ Solana Token-2022 · Live on devnet</div>
     <h1>Creator tokens with royalties<br><span class="grad">that can't be bypassed.</span></h1>
-    <p class="hero-sub">Connect your wallet and launch your community token on <strong>Solana devnet</strong> in one transaction. The transfer fee lives <strong>inside the token itself</strong> — every trade, every wallet-to-wallet move, automatically pays you. No marketplace promises. No opt-outs.</p>
+    <p class="hero-sub">Connect your wallet and launch your community token on <strong id="heroNetwork">Solana devnet</strong> in one transaction. The transfer fee lives <strong>inside the token itself</strong> — every trade, every wallet-to-wallet move, automatically pays you. No marketplace promises. No opt-outs.</p>
     <div class="hero-cta">
       <a class="btn btn-primary" href="#create">🚀 Launch your token</a>
       <a class="btn btn-ghost" href="#how">How royalties work</a>
@@ -49,15 +53,15 @@
       <div><strong>1%</strong><span>genesis example fee</span></div>
       <div><strong>0</strong><span>ways to bypass it</span></div>
     </div>
-    <p class="hint center" style="margin-top:1rem">Devnet only — tokens and SOL here have no real-world value. Need devnet SOL? <a href="https://faucet.solana.com" target="_blank" rel="noopener" style="color:var(--accent);font-weight:800">Get it from the faucet ↗</a></p>
+    <p class="hint center" id="heroHint" style="margin-top:1rem">No real SOL? Try everything free on <strong>Devnet</strong> first — devnet tokens have no real-world value. Need devnet SOL? <a href="https://faucet.solana.com" target="_blank" rel="noopener" style="color:var(--accent);font-weight:800">Get it from the faucet ↗</a> Ready for real? Switch to <strong>Mainnet</strong> above.</p>
   </section>
 
   <section id="tokens" class="section">
     <div class="section-head">
-      <h2>🔥 Creator tokens on devnet</h2>
+      <h2 id="tokensTitle">🔥 Creator tokens on devnet</h2>
       <span class="live-tag">On-chain data · no indexer yet</span>
     </div>
-    <p class="hint" style="margin-bottom:1rem">Honest listing: the genesis example below plus tokens created from <em>this browser</em> (saved locally). A global indexer/backend is coming — supply and fee are read live from devnet RPC.</p>
+    <p class="hint" id="tokensHint" style="margin-bottom:1rem">Honest listing: the genesis example below plus tokens created from <em>this browser</em> on devnet (saved locally, per network). A global indexer/backend is coming — supply and fee are read live from devnet RPC.</p>
     <div class="search-row">
       <input type="search" id="searchInput" placeholder="Search name or symbol…" aria-label="Search tokens">
       <select id="sortSelect" aria-label="Sort tokens">
@@ -68,10 +72,11 @@
     </div>
     <div class="grid" id="tokenGrid"></div>
     <p class="empty" id="emptyState" hidden>No tokens match your search. Create the first one below 👇</p>
+    <p class="empty" id="noTokensState" hidden>No tokens created from this browser on this network yet. Create the first one below 👇</p>
   </section>
 
   <section id="create" class="section">
-    <div class="section-head"><h2>🛠️ Create your creator token</h2><span class="live-tag">Real devnet transaction</span></div>
+    <div class="section-head"><h2>🛠️ Create your creator token</h2><span class="live-tag" id="createTag">Real devnet transaction</span></div>
     <div class="create-wrap">
       <form class="card form" id="createForm">
         <label>Token name
@@ -97,6 +102,11 @@
         <label>Total supply
           <input type="number" id="fSupply" min="1" value="1000000">
         </label>
+        <div class="mainnet-warning" id="mainnetWarning" hidden>
+          <strong>⚠️ Mainnet = real SOL, permanent token.</strong>
+          <p>Creating this token spends real SOL from your wallet (about <strong>0.02–0.05 SOL</strong> for rent + fees). The mint, fee and supply are <strong>permanent</strong> — they cannot be deleted or undone. Make sure your wallet (Phantom/Solflare) is also set to <strong>Mainnet</strong>. No real SOL yet? Switch back to Devnet above and try free first.</p>
+          <label class="mainnet-confirm"><input type="checkbox" id="mainnetConfirm"> I understand this spends real SOL on mainnet and the token is permanent.</label>
+        </div>
         <button class="btn btn-primary btn-block" type="submit" id="createBtn">Create token on devnet</button>
         <p class="hint center" id="createStatus">Your wallet signs one transaction: mint + metadata + full supply to your wallet. Costs a small amount of devnet SOL for rent + fees.</p>
         <div id="createResult" hidden></div>
@@ -116,7 +126,7 @@
           <li><span>Creator fee</span><strong id="pFee">1.0% per transfer</strong></li>
           <li><span>Supply</span><strong id="pSupply">1,000,000</strong></li>
           <li><span>Standard</span><strong>Token-2022 TransferFee + Metadata</strong></li>
-          <li><span>Network</span><strong>Solana DEVNET</strong></li>
+          <li><span>Network</span><strong id="pNetwork">Solana DEVNET</strong></li>
         </ul>
         <div class="fee-sim">
           <h4>Fee simulator</h4>
@@ -165,7 +175,7 @@
 </main>
 
 <footer>
-  <p><strong>RoyaltyMint</strong> by alifuru · Live on Solana <strong>devnet</strong> — devnet tokens have no real-world value. Nothing here is financial advice.</p>
+  <p><strong>RoyaltyMint</strong> by alifuru · Live on Solana <strong>devnet + mainnet</strong> — try free on devnet (no real-world value), launch for real on mainnet (real SOL, permanent). Nothing here is financial advice.</p>
 </footer>
 
 <div class="modal-backdrop" id="modalBackdrop" hidden>

@@ -68,7 +68,7 @@ const DECIMALS = 6;
    registered after the crash point. Never move these down. */
 let royaltyScan = [];
 let globalSeq = 0;
-let globalLoading = false;
+let globalLoading = true; // until first global load settles — hero stays skeleton, never 0-flash
 let dashSeq = 0;
 let chartSeq = 0;
 let wizStep = 1;
@@ -237,6 +237,7 @@ function setWalletUI() {
   $("connectBtn").textContent = wallet
     ? `👛 ${short(wallet.publicKey.toBase58())} · Disconnect`
     : "Connect Wallet";
+  syncRescanButton?.();
   refreshBalance();
   refreshDashboard?.();
 }
@@ -484,11 +485,36 @@ function renderGrid() {
   $("noTokensState").hidden = tokens.length > 0 || stillLoading;
   $("emptyState").hidden = !(tokens.length > 0 && list.length === 0);
   const heroReady = tokens.length > 0 || !stillLoading;
-  for (const id of ["statTokens", "statPools", "statVolume"]) $(id)?.classList.toggle("is-skeleton", !heroReady);
+  for (const id of ["statTokens", "statPools"]) $(id)?.classList.toggle("is-skeleton", !heroReady);
   if (heroReady) {
     $("statTokens").textContent = tokens.filter((t) => t.global).length;
     if ($("statPools")) $("statPools").textContent = net().isMainnet ? "0" : tokens.filter((t) => t.pool).length;
-    if ($("statVolume")) $("statVolume").textContent = tokens.reduce((sum, t) => sum + (t.volume || 0), 0).toFixed(3);
+  }
+  /* Hero volume gets the same skeleton/cache treatment as token/pool
+     counts: volume is only known once every pooled token's trades are
+     read, so never paint the partial sum (0.000) first. Show the
+     last-known cached volume instantly, skeleton on first visit, and
+     cache each settled value per network. */
+  const volEl = $("statVolume");
+  if (volEl) {
+    const pooled = tokens.filter((t) => t.pool);
+    const volumeKnown = !stillLoading
+      || (!globalLoading && pooled.length > 0 && pooled.every((t) => t.volume != null));
+    if (volumeKnown) {
+      const volume = tokens.reduce((sum, t) => sum + (t.volume || 0), 0);
+      volEl.classList.remove("is-skeleton");
+      volEl.textContent = volume.toFixed(3);
+      cacheStore(`hero-volume:${networkKey}`, volume);
+    } else {
+      const cachedVolume = cachePeek(`hero-volume:${networkKey}`)?.data;
+      if (typeof cachedVolume === "number" && Number.isFinite(cachedVolume)) {
+        volEl.classList.remove("is-skeleton");
+        volEl.textContent = cachedVolume.toFixed(3);
+      } else {
+        volEl.classList.add("is-skeleton");
+        volEl.textContent = " ";
+      }
+    }
   }
   if ($("statPoolsLabel")) $("statPoolsLabel").textContent = `live pools (${net().label.toLowerCase()})`;
   drawSparklines();
@@ -756,7 +782,7 @@ function switchNetwork(key) {
   if (!NETWORKS[key] || key === networkKey) return;
   networkKey = key;
   connection = makeConnection(net().rpc);
-  globalTokens = []; globalSource = null; royaltyScan = [];
+  globalTokens = []; globalSource = null; royaltyScan = []; globalLoading = true;
   try { rebuildTokens(); applyNetworkUI(); renderGrid(); } catch (e) { console.error("network switch render", e); }
   loadGlobalTokens().catch(() => { globalLoading = false; try { renderGrid(); } catch {} });
   refreshBalance();
@@ -1105,6 +1131,9 @@ async function loadGlobalTokens() {
     globalTokens = cached.data.pools.map((pool) => ({
       mint: pool.mint, name: null, symbol: null, desc: "", image: "",
       creator: pool.creator, createdAt: 0, fee: null, supply: null,
+      // Last-known volume too, so hero volume renders from cache with
+      // the counts instead of flashing 0.000 until trades re-read.
+      volume: cachePeek(`token:${key}:${pool.mint}`)?.data?.volume ?? null,
       global: true, pool, price: pool.price,
     }));
     globalSource = cached.data.source;
@@ -1764,7 +1793,13 @@ async function claimRoyalties(entry, btn) {
     btn.disabled = false; btn.textContent = `Claim $${t.symbol} fees`;
   }
 }
+function syncRescanButton() {
+  const btn = $("revRefresh"); if (!btn) return;
+  btn.disabled = !wallet;
+  btn.textContent = wallet ? "Rescan withheld fees" : "Connect wallet to rescan";
+}
 function renderRevenue() {
+  syncRescanButton();
   const list = $("revList"); if (!list) return;
   const summary = royaltySummary();
   const claims = loadClaims().filter((c) => c.network === networkKey);
@@ -1880,7 +1915,7 @@ async function refreshDashboard(rescan = false) {
   }
   renderRevenue();
 }
-$("revRefresh")?.addEventListener("click", () => refreshDashboard(true));
+$("revRefresh")?.addEventListener("click", () => { if (wallet) refreshDashboard(true); });
 $("earnWithdrawBtn")?.addEventListener("click", async (e) => {
   if (!(await ensureWallet())) return;
   await refreshDashboard(true);

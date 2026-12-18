@@ -73,7 +73,20 @@ let dashSeq = 0;
 let chartSeq = 0;
 let wizStep = 1;
 let tradeSide = "buy";
-const fmtPrice = (v) => v >= 0.001 ? v.toFixed(6) : v.toExponential(2);
+const SUB_DIGITS = "₀₁₂₃₄₅₆₇₈₉";
+const fmtPrice = (v) => {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n === 0) return "0";
+  if (n >= 0.001) return n.toFixed(6).replace(/\.?0+$/, "");
+  // Subscript-zero style, e.g. 8.24e-7 -> 0.0₆824 (never scientific notation)
+  const [mantissa, exp] = n.toExponential(2).split("e");
+  const zeros = Math.max(0, -Number(exp) - 1);
+  const digits = mantissa.replace(".", "").replace(/0+$/, "");
+  return "0.0" + String(zeros).split("").map((d) => SUB_DIGITS[Number(d)]).join("") + digits;
+};
+const CROWN_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18l-1.2-8.2-4.6 3.4L12 6l-3.2 7.2-4.6-3.4L3 18zm0 2h18v2H3v-2z"/></svg>';
+const symLabel = (t) => (t?.symbol && t.symbol !== "—") ? "$" + t.symbol : short(t?.mint || "");
+const fmtTime = (ms) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", " ·");
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString("en-US");
@@ -374,7 +387,8 @@ function parseMintAccount(t, mintPk, info) {
       }
     } catch { /* mint without metadata extension */ }
   } catch { /* not a Token-2022 mint account */ }
-  if (!t.name) t.name = t.mint === GENESIS_MINT ? "RoyaltyMint Genesis" : `Creator token ${short(t.mint)}`;
+  if (/^Creator token /.test(t.name || "")) t.name = "Unnamed token";
+  if (!t.name) t.name = t.mint === GENESIS_MINT ? "RoyaltyMint Genesis" : "Unnamed token";
   if (!t.symbol) t.symbol = t.mint === GENESIS_MINT ? "GENESIS" : "—";
   if (!t.desc && t.global) t.desc = "Public token listed from its on-chain pool. No description metadata on this mint.";
 }
@@ -430,17 +444,17 @@ function enrichAndRender() {
 function cardHTML(t) {
   const img = t.image
     ? `<img class="token-img" src="${esc(t.image)}" alt="" style="object-fit:cover">`
-    : `<div class="token-img" style="background:#1c1c36">👑</div>`;
+    : `<div class="token-img token-img-crown">${CROWN_SVG}</div>`;
   return `
   <article class="token-card" data-mint="${esc(t.mint)}" tabindex="0" role="button" aria-label="View ${esc(t.name)} details">
     <div class="token-top">${img}
       <div>
-        <div class="token-name">${esc(t.name || short(t.mint))}${t.genesis ? ' <span class="fee-pill">GENESIS</span>' : ""} ${t.global ? '<span class="global-pill">🌍 GLOBAL</span>' : '<span class="local-pill">📍 LOCAL</span>'}</div>
-        <div class="token-symbol">$${esc(t.symbol || "—")} · ${net().label.toLowerCase()}${t.global ? " · public pool on-chain" : " · this browser only"}</div>
+        <div class="token-name">${esc(t.name || short(t.mint))}${t.genesis ? ' <span class="fee-pill">GENESIS</span>' : ""} ${t.global ? '<span class="global-pill">GLOBAL</span>' : '<span class="local-pill">LOCAL</span>'}</div>
+        <div class="token-symbol">${esc(symLabel(t))} · ${net().label.toLowerCase()}${t.global ? " · public pool on-chain" : " · this browser only"}</div>
       </div>
     </div>
     <p class="token-desc">${esc(t.desc || "")}</p>
-    ${t.global ? "" : `<p class="hint local-note">Local only — not public yet. <strong>Create a pool to go public</strong> 🌍 (tap this token).</p>`}
+    ${t.global ? "" : `<p class="hint local-note">Local only — not public yet. <strong>Create a pool to go public</strong> (tap this token).</p>`}
     <div class="token-meta">
       <span>Creator fee</span><strong><span class="fee-pill">${t.fee == null ? "loading…" : t.fee.toFixed(1) + "%"}</span></strong>
       <span>Supply (on-chain)</span><strong>${t.supply == null ? "loading…" : fmt(Math.round(t.supply))}</strong>
@@ -462,26 +476,34 @@ function renderGrid() {
   else if (sort === "trending") list = [...list].sort((a, b) => ((b.volume ?? 0) - (a.volume ?? 0)) || ((b.createdAt || 0) - (a.createdAt || 0)));
   else if (sort === "supply") list = [...list].sort((a, b) => (b.supply ?? -1) - (a.supply ?? -1));
   else list = [...list].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  const SORT_TITLES = { trending: "🔥 Trending", newest: "🆕 Newest", volume: "📈 Highest Volume", royalty: "👑 Top Royalty", fee: "👑 Top Royalty" };
-  if ($("trendTitle")) $("trendTitle").textContent = SORT_TITLES[sort] || "🔥 Trending";
+  const SORT_TITLES = { trending: "Trending", newest: "Newest", volume: "Highest Volume", royalty: "Top Royalty", fee: "Top Royalty" };
+  if ($("trendTitle")) $("trendTitle").textContent = SORT_TITLES[sort] || "Trending";
   const stillLoading = enriching || globalLoading;
   $("tokenGrid").innerHTML = list.length ? list.map(cardHTML).join("")
     : (stillLoading ? `<div class="card empty">${loadingHTML("Loading tokens from Solana RPC…")}</div>` : "");
   $("noTokensState").hidden = tokens.length > 0 || stillLoading;
   $("emptyState").hidden = !(tokens.length > 0 && list.length === 0);
-  $("statTokens").textContent = tokens.filter((t) => t.global).length;
-  if ($("statPools")) $("statPools").textContent = net().isMainnet ? "0" : tokens.filter((t) => t.pool).length;
+  const heroReady = tokens.length > 0 || !stillLoading;
+  for (const id of ["statTokens", "statPools", "statVolume"]) $(id)?.classList.toggle("is-skeleton", !heroReady);
+  if (heroReady) {
+    $("statTokens").textContent = tokens.filter((t) => t.global).length;
+    if ($("statPools")) $("statPools").textContent = net().isMainnet ? "0" : tokens.filter((t) => t.pool).length;
+    if ($("statVolume")) $("statVolume").textContent = tokens.reduce((sum, t) => sum + (t.volume || 0), 0).toFixed(3);
+  }
   if ($("statPoolsLabel")) $("statPoolsLabel").textContent = `live pools (${net().label.toLowerCase()})`;
-  if ($("statVolume")) $("statVolume").textContent = tokens.reduce((sum, t) => sum + (t.volume || 0), 0).toFixed(3);
   drawSparklines();
   renderTrendTable(list);
   renderNexumPanels();
   renderMyTokens();
-  const tick = tokens.length
-    ? tokens.map((t) =>
-        `<span>$${esc(t.symbol)} <b>${t.fee == null ? "" : t.fee.toFixed(1) + "% creator fee"}</b> · ${net().label.toLowerCase()}</span>`).join("")
-    : `<span>No ${net().label.toLowerCase()} tokens yet — <b>create the first one and open its pool to go public</b></span>`;
-  $("tickerTrack").innerHTML = tick + tick;
+  const tickItems = tokens.filter((t) => t.pool && t.price != null).map((t) =>
+    `<span class="tick-item"><b>${esc(symLabel(t))}</b> ${fmtPrice(t.price)} SOL <i>${t.fee == null ? "" : t.fee.toFixed(1) + "% fee"}</i></span>`);
+  const tick = tickItems.length
+    ? tickItems.join("")
+    : `<span class="tick-item">RoyaltyMint on Solana ${net().label.toLowerCase()} — <b>Create. Earn. Grow.</b></span>`;
+  // Repeat only enough to fill the marquee; a short list stays static, not duplicated redup.
+  const repeats = tickItems.length >= 4 ? 2 : 1;
+  $("tickerTrack").innerHTML = tick.repeat(repeats);
+  $("tickerTrack").classList.toggle("is-static", repeats === 1);
 }
 function pctChange(t, hours) {
   const trades = (t.trades || []).filter((x) => x.price > 0);
@@ -505,15 +527,15 @@ function ageLabel(t) {
 function renderTrendTable(list) {
   const body = $("trendBody"); if (!body) return;
   body.innerHTML = list.length ? list.map((t) => `<tr data-mint="${esc(t.mint)}">
-    <td><div class="trend-proj">${t.image ? `<img src="${esc(t.image)}" alt="">` : '<div class="token-img">👑</div>'}
-      <div><strong>${esc(t.name || short(t.mint))}</strong> ${t.global ? '<span class="global-pill">🌍</span>' : '<span class="local-pill">📍</span>'}<br><span class="hint">$${esc(t.symbol || "—")} · fee ${t.fee == null ? "loading…" : t.fee.toFixed(1) + "%"}</span></div></div></td>
+    <td><div class="trend-proj">${t.image ? `<img src="${esc(t.image)}" alt="">` : `<div class="token-img token-img-crown">${CROWN_SVG}</div>`}
+      <div><strong>${esc(t.name || short(t.mint))}</strong> ${t.global ? '<span class="global-pill">GLOBAL</span>' : '<span class="local-pill">LOCAL</span>'}<br><span class="hint">${esc(symLabel(t))} · fee ${t.fee == null ? "loading…" : t.fee.toFixed(1) + "%"}</span></div></div></td>
     <td>${t.price == null ? "—" : fmtPrice(t.price) + " SOL"}</td>
     <td>${t.price != null && t.supply ? (t.price * t.supply).toFixed(4) + " SOL" : "—"}</td>
     <td>${t.volume == null ? "—" : t.volume.toFixed(4) + " SOL"}</td>
     <td>${(t.pool?.solReserve ?? t.liquiditySol) == null ? "—" : (t.pool?.solReserve ?? t.liquiditySol).toFixed(4) + " SOL"}</td>
     <td>${pctCell(pctChange(t, 1))}</td><td>${pctCell(pctChange(t, 6))}</td><td>${pctCell(pctChange(t, 24))}</td>
     <td>${t.trades ? t.trades.length : "—"}</td><td>${ageLabel(t)}</td></tr>`).join("")
-    : '<tr><td colspan="10" class="hint">No tokens match — create the first one and open its pool to go public 🌍</td></tr>';
+    : '<tr><td colspan="10" class="hint">No tokens match — create the first one and open its pool to go public</td></tr>';
   body.querySelectorAll("tr[data-mint]").forEach((row) =>
     row.addEventListener("click", () => openModal(tokens.find((t) => t.mint === row.dataset.mint))));
 }
@@ -524,13 +546,13 @@ function renderNexumPanels() {
   if (cards) cards.innerHTML = pooled.length ? pooled.slice(0, 3).map((t) => {
     const pct = pctChange(t, 24);
     return `<article class="market-card" data-mint="${esc(t.mint)}">
-      <div class="mc-head"><span>👑 $${esc(t.symbol || "—")}</span>${pctCell(pct)}</div>
+      <div class="mc-head"><span class="mc-sym">${esc(symLabel(t))}</span>${pctCell(pct)}</div>
       <strong>${fmtPrice(t.price)} SOL</strong>
       <div class="hint">mcap ${t.supply ? (t.price * t.supply).toFixed(4) : "—"} SOL · vol ${(t.volume || 0).toFixed(4)} SOL · fee ${t.fee == null ? "loading…" : t.fee.toFixed(1) + "%"}</div>
       <canvas class="spark" data-spark="${esc(t.mint)}" width="440" height="44" aria-hidden="true"></canvas></article>`;
   }).join("") : '<p class="hint">No live pools on this network yet — market cards appear from real pool prices.</p>';
   if (panel) panel.innerHTML = pooled.length ? pooled.map((t) => `<div class="price-row" data-mint="${esc(t.mint)}">
-      <span><strong>$${esc(t.symbol || "—")}</strong> <span class="hint">${esc(t.name || "")}</span></span>
+      <span><strong>${esc(symLabel(t))}</strong> <span class="hint">${esc(t.name || "")}</span></span>
       <span>${fmtPrice(t.price)} SOL ${pctCell(pctChange(t, 24))} <span class="hint">24H</span></span></div>`).join("")
     : '<p class="hint">No global pool prices yet on this network.</p>';
   document.querySelectorAll("#dashMarketCards [data-mint], #dashPricePanel [data-mint]").forEach((el) =>
@@ -545,10 +567,10 @@ function openModal(t) {
   $("modalContent").innerHTML = `
     <div class="token-top">
       ${t.image ? `<img class="token-img" src="${esc(t.image)}" alt="" style="width:64px;height:64px;object-fit:cover">`
-                : `<div class="token-img" style="background:#1c1c36;width:64px;height:64px;font-size:2.1rem">👑</div>`}
+                : `<div class="token-img token-img-crown" style="width:64px;height:64px">${CROWN_SVG}</div>`}
       <div>
-        <div class="token-name" id="modalTitle" style="font-size:1.4rem">${esc(t.name || short(t.mint))} ${t.global ? '<span class="global-pill">🌍 GLOBAL</span>' : '<span class="local-pill">📍 LOCAL</span>'}</div>
-        <div class="token-symbol">$${esc(t.symbol || "—")} · Solana ${net().label.toLowerCase()}${t.global ? " · listed publicly from its on-chain pool" : " · local only — create a pool to go public"}</div>
+        <div class="token-name" id="modalTitle" style="font-size:1.4rem">${esc(t.name || short(t.mint))} ${t.global ? '<span class="global-pill">GLOBAL</span>' : '<span class="local-pill">LOCAL</span>'}</div>
+        <div class="token-symbol">${esc(symLabel(t))} · Solana ${net().label.toLowerCase()}${t.global ? " · listed publicly from its on-chain pool" : " · local only — create a pool to go public"}</div>
       </div>
     </div>
     <p class="token-desc" style="min-height:0;margin:.6rem 0 1rem">${esc(t.desc || "")}</p>
@@ -559,7 +581,7 @@ function openModal(t) {
       <li><span>Mint</span><strong style="word-break:break-all">${esc(t.mint)}</strong></li>
     </ul>
     <div class="chart-box">
-      <div class="chart-head"><strong id="chartTitle">📈 Price (bonding curve)</strong><span id="chartStatus">Loading from RPC…</span></div>
+      <div class="chart-head"><strong id="chartTitle">Price (bonding curve)</strong><span id="chartStatus">Loading from RPC…</span></div>
       <canvas id="activityChart" class="activity-chart" width="440" height="180" aria-label="Price candlestick chart from real pool trades"></canvas>
       <p class="hint" id="chartHint">Candles are built from real RoyaltyMint Market trades parsed from on-chain program logs.</p>
     </div>
@@ -708,16 +730,16 @@ function applyNetworkUI() {
   $("heroHint").innerHTML = n.isMainnet
     ? `You are on <strong>Mainnet</strong> — real SOL, permanent tokens. Set your wallet (Phantom/Solflare) to Mainnet too. No real SOL yet? Switch to <strong>Devnet</strong> above and try everything free first.`
     : `No real SOL? Try everything free on <strong>Devnet</strong> first — devnet tokens have no real-world value. Need devnet SOL? <a href="https://faucet.solana.com" target="_blank" rel="noopener" style="color:var(--accent);font-weight:800">Get it from the faucet ↗</a> Ready for real? Switch to <strong>Mainnet</strong> above.`;
-  $("tokensTitle").textContent = `🔎 Token Explorer — ${lower}`;
+  $("tokensTitle").textContent = `Token Explorer — ${lower}`;
   if ($("tokensLiveTag")) $("tokensLiveTag").textContent = n.isMainnet
-    ? "📍 Local listing · mainnet market after Colosseum"
-    : "🌍 Global listing · read from on-chain pools";
+    ? "Local listing · mainnet market after Colosseum"
+    : "Global listing · read from on-chain pools";
   if ($("statPoolsLabel")) $("statPoolsLabel").textContent = `live pools (${lower})`;
   if ($("setProgramLabel")) $("setProgramLabel").textContent = n.isMainnet
     ? "Market program (devnet only — mainnet after Colosseum)" : "Market program (devnet)";
   $("tokensHint").innerHTML = n.isMainnet
-    ? `🌍 <strong>Global listing is on-chain:</strong> on devnet every token with a RoyaltyMint pool is public to all visitors, read via the RoyaltyMint Node.js API from the market program. The market program is not on mainnet yet, so mainnet tokens below are <em>this browser only</em> (📍 LOCAL) until the mainnet market ships after Colosseum. Supply and fee are read live from mainnet RPC.`
-    : `🌍 <strong>Global listing via RoyaltyMint API + on-chain pools:</strong> every token with a RoyaltyMint pool is read live from the market program on-chain (<code>getProgramAccounts</code>) — visible to <em>every</em> visitor, any browser. 📍 LOCAL tokens were created in this browser and have no pool yet: <strong>creating a pool = publishing globally</strong>.`;
+    ? `<strong>Global listing is on-chain:</strong> on devnet every token with a RoyaltyMint pool is public to all visitors, read via the RoyaltyMint Node.js API from the market program. The market program is not on mainnet yet, so mainnet tokens below are <em>this browser only</em> (LOCAL) until the mainnet market ships after Colosseum. Supply and fee are read live from mainnet RPC.`
+    : `<strong>Global listing via RoyaltyMint API + on-chain pools:</strong> every token with a RoyaltyMint pool is read live from the market program on-chain (<code>getProgramAccounts</code>) — visible to <em>every</em> visitor, any browser. LOCAL tokens were created in this browser and have no pool yet: <strong>creating a pool = publishing globally</strong>.`;
   $("createTag").textContent = `Real ${lower} transaction`;
   $("createBtn").textContent = `Create token on ${lower}`;
   $("createStatus").textContent = n.isMainnet
@@ -950,13 +972,13 @@ $("createForm").addEventListener("submit", async (e) => {
         <a class="btn btn-ghost" target="_blank" rel="noopener" href="https://explorer.solana.com/tx/${esc(signature)}${n.explorerSuffix}">Transaction ↗</a>
       </div>`;
     res.innerHTML += n.isMainnet
-      ? `<p class="hint" style="margin-top:.8rem">📍 This mainnet token is on-chain and permanent, but its listing here is <strong>local to this browser</strong>: the RoyaltyMint market program is not deployed to mainnet yet (roadmap step 9, after Colosseum). On devnet, opening a pool publishes a token globally today.</p>`
-      : `<div class="mint-box" style="margin-top:1rem"><span>🌍 Go public</span><p class="hint" style="margin:.4rem 0">Right now $${esc(symbol)} is 📍 <strong>local to this browser</strong>. <strong>Creating its pool publishes it globally</strong> — every visitor will see it in the Explorer via the RoyaltyMint API.</p><button class="btn btn-primary btn-block" id="publishPoolBtn">Create pool &amp; go public 🌍</button></div>`;
+      ? `<p class="hint" style="margin-top:.8rem">This mainnet token is on-chain and permanent, but its listing here is <strong>local to this browser</strong>: the RoyaltyMint market program is not deployed to mainnet yet (roadmap step 9, after Colosseum). On devnet, opening a pool publishes a token globally today.</p>`
+      : `<div class="mint-box" style="margin-top:1rem"><span>Go public</span><p class="hint" style="margin:.4rem 0">Right now $${esc(symbol)} is <strong>local to this browser</strong>. <strong>Creating its pool publishes it globally</strong> — every visitor will see it in the Explorer via the RoyaltyMint API.</p><button class="btn btn-primary btn-block" id="publishPoolBtn">Create pool &amp; go public</button></div>`;
     $("publishPoolBtn")?.addEventListener("click", () => {
       const t = tokens.find((x) => x.mint === created.mint) || created;
       openModal(t);
     });
-    toast(`$${symbol} is live on ${lower} 👑`);
+    toast(`$${symbol} is live on ${lower}`);
     if (!n.isMainnet) document.getElementById("create").scrollIntoView({ behavior: "smooth" });
   } catch (err) {
     const msg = String(err?.message || err);
@@ -1151,10 +1173,10 @@ async function loadMarket(t) {
     t.pool = pool; t.price = pool?.price ?? null;
     if (!pool) {
       box.innerHTML = `
-        <strong>🏊 No liquidity pool yet for $${esc(t.symbol)} — 📍 local only</strong>
-        <p class="hint" style="margin:.5rem 0"><strong>Creating the pool publishes this token globally 🌍</strong>: the pool account lives on-chain under the RoyaltyMint program, so every visitor sees $${esc(t.symbol)} in the Explorer — any browser, via the RoyaltyMint API. Deposit tokens + a little devnet SOL; price starts on the curve and moves with every real trade. Creator transfer fee still applies to every trade.</p>
+        <strong>No liquidity pool yet for $${esc(t.symbol)} — local only</strong>
+        <p class="hint" style="margin:.5rem 0"><strong>Creating the pool publishes this token globally</strong>: the pool account lives on-chain under the RoyaltyMint program, so every visitor sees $${esc(t.symbol)} in the Explorer — any browser, via the RoyaltyMint API. Deposit tokens + a little devnet SOL; price starts on the curve and moves with every real trade. Creator transfer fee still applies to every trade.</p>
         <div class="trade-row"><input id="poolTokens" type="number" placeholder="Tokens to deposit" min="1"><input id="poolSol" type="number" placeholder="SOL (e.g. 0.1)" min="0" step="0.01"></div>
-        <button class="btn btn-primary btn-block" id="createPoolBtn" style="margin-top:.7rem">Create pool &amp; go public 🌍</button>
+        <button class="btn btn-primary btn-block" id="createPoolBtn" style="margin-top:.7rem">Create pool &amp; go public</button>
         <p class="hint center" id="tradeStatus"></p>`;
       $("createPoolBtn").addEventListener("click", () => createPool(t));
       if ($("chartStatus")) $("chartStatus").textContent = "No pool — no price yet";
@@ -1198,7 +1220,7 @@ async function loadMarket(t) {
     drawCandles(toCandles(trades.map((x) => ({ time: x.time, amount: x.price }))), fmtPrice);
   } catch (e) {
     box.innerHTML = `<p class="hint">${esc(friendlyError(e))}</p>
-      <button class="btn btn-primary btn-block" id="marketRetryBtn" style="margin-top:.7rem">↻ Retry loading market</button>`;
+      <button class="btn btn-primary btn-block" id="marketRetryBtn" style="margin-top:.7rem">Retry loading market</button>`;
     if ($("chartStatus")) $("chartStatus").textContent = "RPC busy — retry in a few seconds";
     drawCandles(t.trades?.length ? toCandles(t.trades.map((x) => ({ time: x.time, amount: x.price }))) : [], fmtPrice);
     $("marketRetryBtn")?.addEventListener("click", () => {
@@ -1267,7 +1289,7 @@ async function createPool(t) {
     }));
     const sig = await signAndSend(tx, status);
     status.innerHTML = `Pool created 🎉 <a target="_blank" rel="noopener" href="${explorerTx(sig)}" style="color:var(--accent);font-weight:800">Transaction ↗</a>`;
-    toast("Pool live — token is now GLOBAL 🌍 trading open 🏊");
+    toast("Pool live — token is now GLOBAL, trading open");
     t.global = true;
     await loadGlobalTokens();
     await loadMarket(t); refreshBalance();
@@ -1456,14 +1478,14 @@ $("agentKeyBtn")?.addEventListener("click", async () => {
     .map((b) => b.toString(16).padStart(2, "0")).join("");
   localStorage.setItem(AGENT_KEY_HASH, await sha256Hex(key));
   try { agentKeyStatus(); } catch (e) { console.error('agent init', e); }
-  toast("Agent key generated — copy it now, shown once 🤖", 8000);
+  toast("Agent key generated — copy it now, shown once", 8000);
   const el = $("agentKeyStatus");
   el.innerHTML = `Your agent key (shown once, copy now): <code style="color:var(--accent);word-break:break-all">${esc(key)}</code><br>Only its hash is stored in this browser. Revoke anytime below.`;
 });
 $("agentKeyRevokeBtn")?.addEventListener("click", () => {
   localStorage.removeItem(AGENT_KEY_HASH);
   agentKeyStatus();
-  toast("Agent key revoked — prepare-actions locked 🔒");
+  toast("Agent key revoked — prepare-actions locked");
 });
 agentKeyStatus();
 async function requireAgentKey(agentKey) {
@@ -1734,7 +1756,7 @@ async function claimRoyalties(entry, btn) {
     const sig = await signAndSend(tx, null);
     const amount = entry.withheld + entry.mintWithheld;
     saveClaim({ mint: t.mint, symbol: t.symbol, amount, sig, network: networkKey, time: Date.now() });
-    toast(`Claimed ${fmt(Math.round(amount * 1000) / 1000)} $${t.symbol} 👑`);
+    toast(`Claimed ${fmt(Math.round(amount * 1000) / 1000)} $${t.symbol}`);
     await refreshDashboard(true);
   } catch (e) {
     const msg = String(e?.message || e);
@@ -1754,12 +1776,20 @@ function renderRevenue() {
   const monthClaims = claims.filter((c) => c.time >= monthStart.getTime());
   const monthBy = new Map();
   for (const c of monthClaims) monthBy.set(c.symbol, (monthBy.get(c.symbol) || 0) + c.amount);
-  $("earnBalance").textContent = wallet ? (summary || "0") : "—";
+  $("earnBalance").textContent = wallet ? (summary || "0") : "Connect wallet";
+  $("earnBalance").classList.toggle("is-empty", !wallet);
+  const wBtn = $("earnWithdrawBtn");
+  if (wBtn) {
+    const claimable = royaltyScan.some((r) => r.withheld + r.mintWithheld > 0);
+    wBtn.disabled = !wallet || !claimable;
+    wBtn.textContent = !wallet ? "Connect wallet to claim" : claimable ? "Withdraw / Claim ↗" : "Nothing to claim yet";
+  }
   $("earnNote").textContent = wallet
     ? (summary ? "Withheld royalties ready to harvest + withdraw to your wallet." : "No withheld royalties for this wallet on this network yet.")
     : "Connect the creator wallet to scan withheld transfer fees on-chain.";
   $("revAccumulated").textContent = wallet ? (totalEarned || "0") : "—";
   $("revAvailable").textContent = wallet ? (summary || "0") : "—";
+  for (const id of ["revAccumulated", "revAvailable"]) $(id)?.classList.toggle("is-empty", !wallet);
   $("revWithdrawn").textContent = monthBy.size
     ? [...monthBy.entries()].map(([s, v]) => `${fmt(Math.round(v * 1000) / 1000)} $${s}`).join(" · ") : "0";
   $("revStatus").textContent = wallet ? `wallet ${short(wallet.publicKey.toBase58())} · ${net().label}` : "connect creator wallet";
@@ -1771,7 +1801,7 @@ function renderRevenue() {
     list.innerHTML = royaltyScan.map((r, i) => {
       const total = r.withheld + r.mintWithheld;
       return `<div class="rev-row">
-        <div class="rev-row-head"><strong>$${esc(r.token.symbol)} — ${esc(r.token.name)}</strong><strong>${fmt(Math.round(total * 1000) / 1000)} claimable</strong></div>
+        <div class="rev-row-head"><strong>${esc(symLabel(r.token))} — ${esc(r.token.name)}</strong><strong>${fmt(Math.round(total * 1000) / 1000)} claimable</strong></div>
         <span class="hint">Withheld in ${r.sources.length} scanned holder account(s) (largest holders + vault): ${fmt(Math.round(r.withheld * 1000) / 1000)} · already in mint: ${fmt(Math.round(r.mintWithheld * 1000) / 1000)} · fee ${r.token.fee == null ? "loading…" : r.token.fee.toFixed(1) + "%"}</span>
         <button class="btn btn-primary btn-block" data-claim="${i}" ${total > 0 ? "" : "disabled"}>${total > 0 ? `Claim $${esc(r.token.symbol)} fees` : "Nothing to claim yet"}</button>
       </div>`;
@@ -1779,14 +1809,14 @@ function renderRevenue() {
     list.querySelectorAll("[data-claim]").forEach((b) =>
       b.addEventListener("click", () => claimRoyalties(royaltyScan[Number(b.dataset.claim)], b)));
   }
-  const trades = tokens.flatMap((t) => (t.trades || []).map((x) => ({ ...x, symbol: t.symbol })))
+  const trades = tokens.flatMap((t) => (t.trades || []).map((x) => ({ ...x, symbol: t.symbol, mint: t.mint })))
     .sort((a, b) => b.time - a.time).slice(0, 12);
   const act = [];
   for (const c of claims.slice(0, 6))
-    act.push(`👑 Claimed ${fmt(Math.round(c.amount * 1000) / 1000)} $${c.symbol} — ${new Date(c.time).toLocaleString()} <a target="_blank" rel="noopener" href="${explorerTx(c.sig)}">tx ↗</a>`);
+    act.push(`<span class="tx-line">Claimed ${fmt(Math.round(c.amount * 1000) / 1000)} $${esc(c.symbol)} <time class="tx-time">${fmtTime(c.time)}</time> <a target="_blank" rel="noopener" href="${explorerTx(c.sig)}">tx ↗</a></span>`);
   for (const x of trades)
-    act.push(`${x.side === "buy" ? "🟢" : "🔴"} ${x.side.toUpperCase()} $${esc(x.symbol)} ${x.sol.toFixed(4)} SOL @ ${fmtPrice(x.price)} — ${new Date(x.time * 1000).toLocaleString()} <a target="_blank" rel="noopener" href="${explorerTx(x.signature)}">tx ↗</a>`);
-  $("revActivity").innerHTML = act.length ? act.join("<br>") : "No claims or pool trades yet. Real activity will appear here.";
+    act.push(`<span class="tx-line"><span class="tx-dot ${x.side}"></span>${x.side.toUpperCase()} ${esc(symLabel(x))} ${x.sol.toFixed(4)} SOL @ ${fmtPrice(x.price)} <time class="tx-time">${fmtTime(x.time * 1000)}</time> <a target="_blank" rel="noopener" href="${explorerTx(x.signature)}">tx ↗</a></span>`);
+  $("revActivity").innerHTML = act.length ? act.join("") : '<span class="empty-inline">No claims or pool trades yet — real activity will appear here.</span>';
   drawBars("revChart", tokens.flatMap((t) => t.trades || []));
 }
 async function refreshDashboard(rescan = false) {
@@ -1795,7 +1825,7 @@ async function refreshDashboard(rescan = false) {
   const mine = myTokens();
   $("dMyTokens").textContent = mine.length;
   $("dMyTokensSub").textContent = wallet ? `wallet ${short(wallet.publicKey.toBase58())} · ${net().label}` : "created from this browser";
-  $("dashWelcome").textContent = wallet ? `Welcome back, Creator 👋` : "Welcome, Creator 👋";
+  $("dashWelcome").textContent = wallet ? `Welcome back, Creator` : "Welcome, Creator";
   $("dashSub").textContent = wallet
     ? `Wallet ${short(wallet.publicKey.toBase58())} on ${net().label}. Numbers below are read live from RPC.`
     : "Connect your wallet to load your real on-chain numbers. Nothing here is invented — empty means empty.";
@@ -1819,10 +1849,15 @@ async function refreshDashboard(rescan = false) {
   }
   const summary = royaltySummary();
   $("dClaimable").textContent = wallet ? (summary || "0") : "—";
-  $("dClaimBig").textContent = wallet ? (summary || "0") : "—";
+  $("dClaimBig").textContent = wallet ? (summary || "0") : "Connect wallet";
+  $("dClaimBig").classList.toggle("is-empty", !wallet);
+  $("dClaimable").classList.toggle("is-empty", !wallet);
+  $("dHolders").classList.toggle("is-empty", !tokens.some((t) => t.holders != null));
   $("dClaimNote").textContent = wallet
     ? (summary ? "Withheld transfer fees ready to harvest + withdraw to your wallet." : "No withheld fees found for this wallet on this network yet.")
     : "Connect the creator wallet to scan withheld transfer fees.";
+  const claimLink = document.querySelector('.dash-cols a[href="#revenue"]');
+  if (claimLink) claimLink.textContent = wallet ? "Claim Fees" : "Connect wallet to claim";
   $("dashRoyalties").innerHTML = wallet
     ? (royaltyScan.length ? royaltyScan.map((r) =>
         `$${esc(r.token.symbol)}: ${fmt(Math.round((r.withheld + r.mintWithheld) * 1000) / 1000)} claimable (${r.sources.length} holder account(s) + mint)`).join("<br>")
@@ -1837,7 +1872,7 @@ async function refreshDashboard(rescan = false) {
         () => connection.getSignaturesForAddress(wallet.publicKey, { limit: 10 }), "Loading transactions…");
       if (seq !== dashSeq || key !== networkKey) return;
       $("dashTx").innerHTML = sigs.length ? sigs.map((s) =>
-        `${s.err ? "🔴" : "🟢"} ${s.blockTime ? new Date(s.blockTime * 1000).toLocaleString() : ""} <a target="_blank" rel="noopener" href="${explorerTx(s.signature)}">${short(s.signature)} ↗</a>${s.err ? " failed" : ""}`).join("<br>")
+        `<span class="tx-line"><span class="tx-dot ${s.err ? "sell" : "buy"}"></span><time class="tx-time">${s.blockTime ? fmtTime(s.blockTime * 1000) : ""}</time> <a target="_blank" rel="noopener" href="${explorerTx(s.signature)}">${short(s.signature)} ↗</a>${s.err ? " failed" : ""}</span>`).join("")
         : "No transactions for this wallet on this network yet.";
     } catch (e) { $("dashTx").textContent = friendlyError(e); }
   } else {

@@ -531,3 +531,84 @@ img,canvas,table,pre{max-width:100%}
 .fee-sim label input[type=checkbox]{width:52px}
 input[type=file]{padding:.55rem .8rem;color:var(--muted)}
 input[type=file]::file-selector-button{background:linear-gradient(135deg,#8B7BFF,#5F4BF0);color:#fff;border:none;border-radius:8px;padding:.45rem .9rem;font:inherit;font-weight:700;cursor:pointer;margin-right:.8rem}
+
+/* ===== final polish: data density, empty states, table fit ===== */
+main{max-width:1400px}
+.section{padding:2.15rem 0;scroll-margin-top:88px}
+.hint{font-size:.85rem}
+.ticker{font-size:.78rem;padding:.42rem 0;background:rgba(9,13,26,.96)}
+.ticker-track.is-static{animation:none;display:flex;justify-content:center}
+.tick-item{color:#C7D2E6!important}.tick-item b{color:#fff!important}.tick-item i{color:var(--positive);font-style:normal;font-weight:700}
+/* hero skeleton — no 0-flash before real data */
+.hero-stats strong.is-skeleton{display:block;width:64px;height:1.55rem;border-radius:8px;
+  background:linear-gradient(100deg,rgba(121,101,245,.14) 40%,rgba(154,139,255,.34) 50%,rgba(121,101,245,.14) 60%);
+  background-size:220% 100%;animation:shimmer 1.25s linear infinite}
+@keyframes shimmer{from{background-position:180% 0}to{background-position:-40% 0}}
+/* designed empty states, no giant dashes */
+.earn-balance.is-empty,.claim-big.is-empty{font-size:1.55rem;letter-spacing:-.01em;color:var(--muted);
+  background:none;-webkit-text-fill-color:var(--muted)}
+.stat-card strong.is-empty{font-size:1.05rem;color:var(--muted-2);font-weight:700;padding:.28rem 0}
+.empty-inline{color:var(--muted);font-size:.88rem}
+.btn:disabled{opacity:.5;cursor:not-allowed;box-shadow:none;transform:none;filter:saturate(.55)}
+/* Explore table fits 1920 (AGE never clipped), clear scroll below that */
+.explorer-shell{grid-template-columns:184px minmax(0,1fr)}
+.trend-wrap{padding:1rem 1.05rem}
+.trend-table{min-width:852px;font-size:.855rem}
+.trend-table th{padding:.62rem .58rem}
+.trend-table td{padding:.66rem .58rem}
+.trend-proj{gap:.58rem;min-width:0}
+.trend-proj strong{white-space:normal;line-height:1.25}
+.trend-proj img,.trend-proj .token-img{width:34px;height:34px}
+.trend-scroll{scrollbar-width:thin;scrollbar-color:#3A4F7A transparent}
+.trend-scroll::-webkit-scrollbar{height:8px}
+.trend-scroll::-webkit-scrollbar-thumb{background:#3A4F7A;border-radius:99px}
+.table-note{margin-top:.6rem;font-size:.8rem}
+/* pills + crown icon, no emoji */
+.global-pill::before,.local-pill::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;
+  background:currentColor;margin-right:.38rem;vertical-align:1px}
+.token-img-crown{color:#CFC6FF}
+.token-img-crown svg{width:58%;height:58%}
+.trend-proj .token-img-crown svg{width:19px;height:19px}
+.adv-ico{display:inline-flex!important;width:44px;height:44px;align-items:center;justify-content:center;border-radius:13px;
+  background:linear-gradient(145deg,rgba(121,101,245,.32),rgba(32,201,151,.14));border:1px solid rgba(121,101,245,.5);
+  color:#D9D2FF;margin-bottom:.75rem}
+.adv-ico svg{width:23px;height:23px}
+.mc-sym{font-weight:800;color:#D9D2FF;letter-spacing:.01em}
+/* compact thin-data areas; cards complement the table, not duplicate it */
+.grid{grid-template-columns:repeat(auto-fill,minmax(252px,1fr));gap:.8rem}
+.token-card{padding:1rem}
+.token-desc{min-height:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.token-meta{gap:.38rem .7rem;margin-top:.7rem;padding-top:.7rem;font-size:.83rem}
+.spark{height:38px;margin-top:.55rem}
+.stat-grid{gap:.75rem;margin:1rem 0}
+.stat-card{padding:.92rem 1rem}
+.stat-card strong{font-size:1.42rem}
+.activity-chart{height:158px}
+.dash-main{padding:1.25rem}
+.market-row{gap:.75rem;margin:1rem 0}
+.market-card{padding:.92rem 1rem}
+.card{padding:1.18rem}
+.plugin-grid{gap:.8rem}
+.earn-hero{padding:1.25rem 1.35rem}
+/* Create preview balanced against form */
+.create-wrap{grid-template-columns:1.08fr .92fr}
+.preview .preview-list li{padding:.46rem 0}
+.preview-token{padding:.9rem;margin:.9rem 0}
+.preview-token img{width:64px;height:64px}
+/* stepper labels aligned on one baseline grid */
+.wizard-steps li{justify-content:flex-start}
+.wizard-steps i{flex-shrink:0}
+/* timestamps never wrap; activity rows structured */
+.tx-line{display:flex;align-items:center;gap:.5rem;flex-wrap:nowrap;padding:.42rem 0;border-bottom:1px solid rgba(38,52,75,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-line:last-child{border-bottom:none}
+.tx-time{color:var(--muted-2);font-size:.8rem;white-space:nowrap;margin-left:auto}
+.tx-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.tx-dot.buy{background:var(--positive);box-shadow:0 0 8px rgba(32,201,151,.7)}
+.tx-dot.sell{background:var(--negative);box-shadow:0 0 8px rgba(241,107,120,.7)}
+.plugin-out{word-break:normal;overflow-wrap:anywhere}
+@media(max-width:980px){.section{scroll-margin-top:80px}}
+@media(max-width:640px){
+  .trend-table{min-width:852px}
+  .hero-stats strong.is-skeleton{height:1.12rem;width:44px}
+  .earn-balance.is-empty,.claim-big.is-empty{font-size:1.3rem}
+}

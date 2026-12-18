@@ -16,6 +16,12 @@
       "source": "/(.*)"
     }
   ],
+  "rewrites": [
+    {
+      "source": "/creator/:wallet",
+      "destination": "/creator.html?wallet=:wallet"
+    }
+  ],
   "redirects": [
     {
       "source": "/blueprint.pdf",

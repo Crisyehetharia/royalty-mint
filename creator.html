@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Creator — RoyaltyMint</title>
+<meta name="description" content="Public RoyaltyMint creator page: every token this wallet published with an on-chain pool, live pool prices, and real withheld transfer fees read from Solana devnet. By alifuru.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<!-- Absolute paths: this page is also served at /creator/<wallet> via a
+     Vercel rewrite, where relative css/js URLs would resolve under /creator/. -->
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect width='24' height='24' rx='6' fill='%237965F5'/><path d='M4 16h16l-1-6.5-3.8 2.7L12 6l-3.2 6.2L5 9.5 4 16zm0 2h16v1.6H4V18z' fill='white'/></svg>">
+<script type="importmap">
+{
+  "imports": {
+    "@solana/web3.js": "https://esm.sh/@solana/web3.js@1.98.0",
+    "@solana/spl-token": "https://esm.sh/@solana/spl-token@0.4.9?deps=@solana/web3.js@1.98.0",
+    "@solana/spl-token-metadata": "https://esm.sh/@solana/spl-token-metadata@0.1.6?deps=@solana/web3.js@1.98.0"
+  }
+}
+</script>
+<style>
+  /* Creator-page-only layout, on top of css/style.css variables. */
+  .creator-head{padding:2.6rem 0 0}
+  .creator-id{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin-top:1rem}
+  .creator-avatar{width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0;
+    background:radial-gradient(circle at 32% 26%,rgba(121,101,245,.55),rgba(11,16,32,.92));border:1px solid rgba(121,101,245,.55);color:#fff}
+  .creator-avatar svg{width:34px;height:34px}
+  .creator-wallet{font-family:"JetBrains Mono",monospace;font-size:clamp(.82rem,2.4vw,1.05rem);font-weight:700;word-break:break-all}
+  .creator-actions{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.65rem}
+  .creator-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin:1.6rem 0 .4rem}
+  .creator-stats div{background:linear-gradient(180deg,rgba(22,34,58,.85),rgba(18,27,45,.65));
+    border:1px solid var(--border-soft);border-radius:14px;padding:.95rem 1.05rem;display:flex;flex-direction:column;gap:.15rem}
+  .creator-stats strong{font-size:1.45rem;letter-spacing:-.02em;line-height:1.15;word-break:break-word}
+  .creator-stats span{color:var(--muted);font-size:.76rem;line-height:1.35}
+  .creator-stats strong.pos{color:var(--positive)}
+  .lookup{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.2rem;max-width:720px}
+  .lookup input{flex:1;min-width:240px;font-family:"JetBrains Mono",monospace;font-size:.9rem}
+  .withheld-box{margin-top:.85rem;padding:.8rem .9rem;border-radius:12px;
+    background:rgba(32,201,151,.07);border:1px solid rgba(32,201,151,.35)}
+  .withheld-box .wb-total{font-size:1.15rem;font-weight:800;color:var(--positive);letter-spacing:-.01em}
+  .withheld-box p{margin-top:.3rem}
+  .creator-card{cursor:default}
+  .creator-card:hover{transform:none}
+  .card-links{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.9rem}
+  .mono{font-family:"JetBrains Mono",monospace;font-size:.8rem;word-break:break-all}
+  @media(max-width:720px){.creator-stats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="ticker" aria-hidden="true"><div class="ticker-track is-static"><span class="tick-item">RoyaltyMint on Solana devnet — <b>Create. Earn. Grow.</b></span></div></div>
+
+<header class="topbar">
+  <a class="logo" href="/"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18l-1.2-8.2-4.6 3.4L12 6l-3.2 7.2-4.6-3.4L3 18zm0 2h18v2H3v-2z"/></svg></span><span>Royalty<span class="logo-accent">Mint</span></span></a>
+  <span class="devnet-tag">DEVNET · LIVE</span>
+  <nav class="nav" aria-label="Main">
+    <a href="/#tokens">Explore</a>
+    <a href="/#create">Create</a>
+    <a href="/docs.html">Docs</a>
+    <a href="/whitepaper.html">Whitepaper</a>
+  </nav>
+</header>
+
+<main>
+  <section class="creator-head">
+    <span class="section-eyebrow">Public creator page</span>
+    <h1 style="font-size:clamp(1.9rem,4.5vw,2.8rem);letter-spacing:-.03em;font-weight:900">Creator</h1>
+    <p class="hint" style="max-width:760px;margin-top:.5rem">Every token this wallet published with a RoyaltyMint pool, read live from the market program on Solana <strong>devnet</strong> (<code class="mono">getProgramAccounts</code>, pool accounts parsed on-chain). Prices come from the pool curve; withheld fees are scanned from real holder accounts. Nothing here is typed in by hand. The market program is not on mainnet yet, so this page is devnet-only.</p>
+
+    <form class="lookup" id="lookupForm">
+      <input id="lookupInput" type="text" inputmode="text" autocomplete="off" spellcheck="false"
+             placeholder="Paste a creator wallet address…" aria-label="Creator wallet address">
+      <button class="btn btn-primary" type="submit">View creator</button>
+    </form>
+    <p class="hint" id="lookupError" role="alert" style="color:var(--negative);margin-top:.5rem"></p>
+
+    <div id="creatorBody" hidden>
+      <div class="creator-id">
+        <span class="creator-avatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18l-1.2-8.2-4.6 3.4L12 6l-3.2 7.2-4.6-3.4L3 18zm0 2h18v2H3v-2z"/></svg></span>
+        <div style="min-width:0">
+          <div class="creator-wallet" id="creatorWallet"></div>
+          <div class="creator-actions">
+            <button class="btn btn-small" id="copyWallet" type="button">Copy wallet</button>
+            <button class="btn btn-small" id="copyShare" type="button">Copy share link</button>
+            <a class="btn btn-small btn-ghost" id="explorerWallet" href="#" target="_blank" rel="noopener">Wallet on Explorer ↗</a>
+            <button class="btn btn-small btn-ghost" id="refreshBtn" type="button">Refresh on-chain data</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="creator-stats">
+        <div><strong id="statTokens">…</strong><span>published tokens (on-chain pools by this creator)</span></div>
+        <div><strong id="statLiquidity">…</strong><span>total pool liquidity (real SOL reserve, devnet)</span></div>
+        <div><strong id="statWithheld" class="pos">…</strong><span>withheld royalties found, valued at current pool prices (≈ SOL, lower bound — see scan note)</span></div>
+      </div>
+      <p class="hint" id="sourceNote" style="margin-top:.6rem"></p>
+    </div>
+  </section>
+
+  <section class="section" id="tokensSection" hidden>
+    <div class="section-head">
+      <span class="section-eyebrow">On-chain pools</span>
+      <h2 id="tokensTitle">Tokens by this creator</h2>
+    </div>
+    <div id="tokensBody"><p class="hint">Loading pools from Solana devnet…</p></div>
+    <p class="hint" style="margin-top:1rem">Only tokens with a RoyaltyMint pool appear here — creating a pool is what publishes a token. A mint this wallet created without a pool is not listed, because there is no public on-chain registry of pool-less mints to read it from.</p>
+  </section>
+</main>
+
+<footer>
+  <p><strong>RoyaltyMint</strong> by alifuru · The Creator Royalty Ecosystem — Create. Earn. Grow. Live on Solana <strong>devnet + mainnet</strong>: try free on devnet (no real-world value), launch for real on mainnet (real SOL, permanent). Program not yet independently audited. Nothing here is financial advice.</p>
+  <p>Founder: <a href="https://x.com/CrisyeHet93" target="_blank" rel="noopener">𝕏 @CrisyeHet93</a> · Discord @elcriscuy · <a href="/docs.html">Documentation</a> · <a href="/whitepaper.html">Whitepaper</a> · <a href="/compare.html">Comparison Tool</a> · <a href="/blueprint.html">Blueprint (PDF)</a></p>
+</footer>
+
+<script type="module" src="/js/creator.js"></script>
+</body>
+</html>

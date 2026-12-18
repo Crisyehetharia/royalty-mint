@@ -1,0 +1,233 @@
+{
+  "agent": "royaltymint-agent",
+  "network": "devnet",
+  "rpc": "https://api.devnet.solana.com",
+  "startedAt": "2026-12-18T12:55:36.971Z",
+  "steps": [
+    "2026-12-18T12:55:37.286Z AGENT start dryRun=false buySol=0.01 wallet=GqRZNMrv6mDn3adx4jRNPrwLqFC7ZXyRHinaGuUKEExy created=false",
+    "2026-12-18T12:55:40.188Z LIST_TOKENS on-chain pools=2 api={\"ok\":true,\"source\":\"getProgramAccounts\",\"count\":2,\"mints\":[\"Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF\",\"BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59\"]}",
+    "2026-12-18T12:55:40.190Z   pool mint=Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF pool=CkX5dDFp4qYPjt68acPq7gFQfjS836YNTHUbEUDQyAJ7 price=8.240770e-7 SOL liquidity=0.124989985 SOL tokens=758412.153845 virtual=0.5",
+    "2026-12-18T12:55:40.190Z   pool mint=BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59 (genesis) pool=DE97nL9vsxtCEa4eh6DDXoZM1BLjLtZEuGeUmispHGKz price=1.877347e-4 SOL liquidity=0.05 SOL tokens=799 virtual=0.1",
+    "2026-12-18T12:55:40.191Z   VALUE mint=Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF price=8.240770e-7 quote 0.01 SOL -> ~11943.6869 tokens impact=+3.226%",
+    "2026-12-18T12:55:40.253Z   VALUE mint=BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59 price=1.877347e-4 quote 0.01 SOL -> ~49.9375 tokens impact=+13.778%",
+    "2026-12-18T12:55:40.253Z DECISION buy mint=Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF reason=most liquid pool with impact<5% price=8.240770e-7 SOL",
+    "2026-12-18T12:55:40.359Z WALLET GqRZNMrv6mDn3adx4jRNPrwLqFC7ZXyRHinaGuUKEExy balance=0 SOL",
+    "2026-12-18T12:55:40.470Z AIRDROP failed: 410 Gone:  {\"jsonrpc\":\"2.0\",\"error\":{\"code\": 410, \"message\":\"The RPC faucet is closed on this cluster. Request test SOL at https://faucet.solana.com\"}, \"id\": \"53ff397e-1125-4102-af6b-87766cd012d8\" } \r",
+    "2026-12-18T12:55:44.760Z FUND fallback top-up 0.05 SOL from devnet test payer 33QAU3ZQ9EnvyKiPGBPHVx72TK9mwmWoZeJWYk11Gyt2 tx=454SkA4KMEJAibcHtmYvGfJSwwPxLX3CVqHM8ZrNz1Bbm4uUiiXMXET6BrR7Acj5QuSJRdTr36jd24S8MewYaVXp explorer=https://explorer.solana.com/tx/454SkA4KMEJAibcHtmYvGfJSwwPxLX3CVqHM8ZrNz1Bbm4uUiiXMXET6BrR7Acj5QuSJRdTr36jd24S8MewYaVXp?cluster=devnet",
+    "2026-12-18T12:55:44.861Z WALLET balance after funding: 0.05 SOL",
+    "2026-12-18T12:55:45.055Z BEFORE price=8.240770e-7 SOL solReserve=0.124989985 tokenReserve=758412.153845 agentTokens=0 ata=97omctVmqiSVude5sUBEzqyJscj84CUg9UUhqu33dYEc",
+    "2026-12-18T12:55:45.455Z PREPARE_BUY unsigned quote={\"solIn\":0.01,\"tokensOutApprox\":11943.686857439176,\"minTokensOut\":11346.502514,\"priceSol\":8.240769637345922e-7} txBase64Len=568",
+    "2026-12-18T12:55:45.665Z SIMULATE prepare_buy err=null units=38042 Program log: RM_TRADE side=buy mint=Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF sol=10000000 tokens=11943686857 price_e6=850658819 sol_reserve=134989985 token_reserve=746468466988",
+    "2026-12-18T12:55:47.479Z EXECUTE_BUY tx=4a78Qpz8P6ksJKK9D6NAUSo6fqTM1zyup822y1wz9Tyg3dVP7DX8hD6b3eK5zZ54v6nJfMfFd3z6yUFQ4hvrPeHL explorer=https://explorer.solana.com/tx/4a78Qpz8P6ksJKK9D6NAUSo6fqTM1zyup822y1wz9Tyg3dVP7DX8hD6b3eK5zZ54v6nJfMfFd3z6yUFQ4hvrPeHL?cluster=devnet Program log: RM_TRADE side=buy mint=Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF sol=10000000 tokens=11943686857 price_e6=850658819 sol_reserve=134989985 token_reserve=746468466988",
+    "2026-12-18T12:55:47.761Z AFTER price=8.506588e-7 SOL solReserve=0.134989985 tokenReserve=746468.466988 agentTokens=11704.813119 withheldCreatorFee=238.873738 agentSol=0.03919675",
+    "2026-12-18T12:55:47.872Z PREPARE_SELL unsigned quote={\"tokensIn\":5852.4065595,\"solOutApprox\":0.0049396735942036476,\"minSolOut\":0.004692689,\"priceSol\":8.506588196045098e-7} txBase64Len=472",
+    "2026-12-18T12:55:47.961Z SIMULATE prepare_sell err=null units=17635 Program log: RM_TRADE side=sell mint=Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF sol=4841633 tokens=5735358428 price_e6=837736170 sol_reserve=130148352 token_reserve=752203825416",
+    "2026-12-18T12:55:48.171Z PREPARE_CREATE unsigned mint=DNQdv5CmZg8JVdnBhYx9xGf9aph4YbosCHmdn89LXKCc config={\"name\":\"Agent Test Token\",\"symbol\":\"AGT\",\"feePct\":1,\"supply\":1000000,\"decimals\":6} txBase64Len=1064",
+    "2026-12-18T12:55:48.276Z SIMULATE prepare_create_token err=null units=37387 "
+  ],
+  "wallet": {
+    "address": "GqRZNMrv6mDn3adx4jRNPrwLqFC7ZXyRHinaGuUKEExy",
+    "createdThisRun": false,
+    "note": "agent's own devnet test wallet; secret key stays in gitignored .agent-wallet.json, never printed",
+    "solBefore": 0.05,
+    "solAfter": 0.03919675
+  },
+  "listTokens": {
+    "source": "getProgramAccounts",
+    "pools": [
+      {
+        "mint": "Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF",
+        "creator": "33QAU3ZQ9EnvyKiPGBPHVx72TK9mwmWoZeJWYk11Gyt2",
+        "pool": "CkX5dDFp4qYPjt68acPq7gFQfjS836YNTHUbEUDQyAJ7",
+        "vault": "DTRsaukETBrFUqk7P5hxeAA6aVLoSpn584q9qCotGEf1",
+        "decimals": 6,
+        "solReserve": 0.124989985,
+        "tokenReserve": 758412.153845,
+        "virtualSol": 0.5,
+        "priceSol": 8.240769637345922e-7
+      },
+      {
+        "mint": "BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59",
+        "creator": "33QAU3ZQ9EnvyKiPGBPHVx72TK9mwmWoZeJWYk11Gyt2",
+        "pool": "DE97nL9vsxtCEa4eh6DDXoZM1BLjLtZEuGeUmispHGKz",
+        "vault": "5An6AuG2jKWd75xBLQx5NtP4uKArkHwWGk55fpbAbRP1",
+        "decimals": 6,
+        "solReserve": 0.05,
+        "tokenReserve": 799,
+        "virtualSol": 0.1,
+        "priceSol": 0.0001877346683354193
+      }
+    ],
+    "apiCrossCheck": {
+      "ok": true,
+      "source": "getProgramAccounts",
+      "count": 2,
+      "mints": [
+        "Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF",
+        "BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59"
+      ]
+    }
+  },
+  "evaluation": [
+    {
+      "mint": "Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF",
+      "creator": "33QAU3ZQ9EnvyKiPGBPHVx72TK9mwmWoZeJWYk11Gyt2",
+      "pool": "CkX5dDFp4qYPjt68acPq7gFQfjS836YNTHUbEUDQyAJ7",
+      "vault": "DTRsaukETBrFUqk7P5hxeAA6aVLoSpn584q9qCotGEf1",
+      "decimals": 6,
+      "solReserve": 0.124989985,
+      "tokenReserve": 758412.153845,
+      "virtualSol": 0.5,
+      "priceSol": 8.240769637345922e-7,
+      "quote": {
+        "solIn": 0.01,
+        "tokensOutApprox": 11943.686857439176,
+        "priceAfter": 8.506588196050103e-7,
+        "impactPct": 3.2256520980701975
+      }
+    },
+    {
+      "mint": "BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59",
+      "creator": "33QAU3ZQ9EnvyKiPGBPHVx72TK9mwmWoZeJWYk11Gyt2",
+      "pool": "DE97nL9vsxtCEa4eh6DDXoZM1BLjLtZEuGeUmispHGKz",
+      "vault": "5An6AuG2jKWd75xBLQx5NtP4uKArkHwWGk55fpbAbRP1",
+      "decimals": 6,
+      "solReserve": 0.05,
+      "tokenReserve": 799,
+      "virtualSol": 0.1,
+      "priceSol": 0.0001877346683354193,
+      "quote": {
+        "solIn": 0.01,
+        "tokensOutApprox": 49.93749999999999,
+        "priceAfter": 0.00021360033375052154,
+        "impactPct": 13.7777777777778
+      }
+    }
+  ],
+  "decision": {
+    "mint": "Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF",
+    "pool": "CkX5dDFp4qYPjt68acPq7gFQfjS836YNTHUbEUDQyAJ7",
+    "priceSol": 8.240769637345922e-7,
+    "quote": {
+      "solIn": 0.01,
+      "tokensOutApprox": 11943.686857439176,
+      "priceAfter": 8.506588196050103e-7,
+      "impactPct": 3.2256520980701975
+    }
+  },
+  "funding": {
+    "source": "local-devnet-test-payer",
+    "from": "33QAU3ZQ9EnvyKiPGBPHVx72TK9mwmWoZeJWYk11Gyt2",
+    "signature": "454SkA4KMEJAibcHtmYvGfJSwwPxLX3CVqHM8ZrNz1Bbm4uUiiXMXET6BrR7Acj5QuSJRdTr36jd24S8MewYaVXp",
+    "sol": 0.05,
+    "note": "RPC faucet closed (410); funder is a workspace devnet-only test payer, not a user wallet"
+  },
+  "before": {
+    "pool": {
+      "mint": "Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF",
+      "creator": "33QAU3ZQ9EnvyKiPGBPHVx72TK9mwmWoZeJWYk11Gyt2",
+      "pool": "CkX5dDFp4qYPjt68acPq7gFQfjS836YNTHUbEUDQyAJ7",
+      "vault": "DTRsaukETBrFUqk7P5hxeAA6aVLoSpn584q9qCotGEf1",
+      "decimals": 6,
+      "solReserve": 0.124989985,
+      "tokenReserve": 758412.153845,
+      "virtualSol": 0.5,
+      "priceSol": 8.240769637345922e-7
+    },
+    "agentTokenBalance": {
+      "amount": 0,
+      "amountRaw": "0",
+      "withheldCreatorFee": 0,
+      "note": "ATA does not exist yet"
+    },
+    "ata": "97omctVmqiSVude5sUBEzqyJscj84CUg9UUhqu33dYEc"
+  },
+  "prepareBuy": {
+    "quote": {
+      "solIn": 0.01,
+      "tokensOutApprox": 11943.686857439176,
+      "minTokensOut": 11346.502514,
+      "priceSol": 8.240769637345922e-7
+    },
+    "transactionBase64": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAUJ60bzXLOBc8/Mb3O+YPwdQxheolBNiYrVgdBsfBm3+Ap4m9zKwbQ3VVvhhjSzjRs36Zwpz2dOj0NOCBJ97zhsca6WitAuiqpYdL0p5GSpB9OrRB3Z0VPkyrymxCFHLnQUuRF3mSimpjyHBYwbAUEBRA+iHNoblEPm0AA8jbvBoXgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIyXJY9OJInxuz0QKRSODYMLWhOZ2v8QhASOe9jb6fhZxPplnbSh2mmj4DD0oXalq8Pjd+5/N3t+55Jqw1/Yq9r7glppEtEHS8rE+YItQj5u9pGtEe1quZHdpDnHY1RBzAbd9uHudY/eGEJdvORszdq2GvxNg7kNJ/69+SjYoYv8zxqX53LaipEbdFfv2cUWJZY9VmBq8Om174u6Xwj9raYCBQYAAQAHBAgABgcABwIDAQgEEQGAlpgAAAAAAHLjTaQCAAAA",
+    "note": "Unsigned transaction. Sign with the payer wallet, then send. Agent never holds user keys.",
+    "simulation": {
+      "err": null,
+      "unitsConsumed": 38042,
+      "rmLogs": [
+        "Program log: RM_TRADE side=buy mint=Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF sol=10000000 tokens=11943686857 price_e6=850658819 sol_reserve=134989985 token_reserve=746468466988"
+      ]
+    }
+  },
+  "executeBuy": {
+    "signature": "4a78Qpz8P6ksJKK9D6NAUSo6fqTM1zyup822y1wz9Tyg3dVP7DX8hD6b3eK5zZ54v6nJfMfFd3z6yUFQ4hvrPeHL",
+    "explorer": "https://explorer.solana.com/tx/4a78Qpz8P6ksJKK9D6NAUSo6fqTM1zyup822y1wz9Tyg3dVP7DX8hD6b3eK5zZ54v6nJfMfFd3z6yUFQ4hvrPeHL?cluster=devnet",
+    "solIn": 0.01,
+    "rmLogs": [
+      "Program log: RM_TRADE side=buy mint=Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF sol=10000000 tokens=11943686857 price_e6=850658819 sol_reserve=134989985 token_reserve=746468466988"
+    ],
+    "slot": 534427440
+  },
+  "after": {
+    "pool": {
+      "mint": "Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF",
+      "creator": "33QAU3ZQ9EnvyKiPGBPHVx72TK9mwmWoZeJWYk11Gyt2",
+      "pool": "CkX5dDFp4qYPjt68acPq7gFQfjS836YNTHUbEUDQyAJ7",
+      "vault": "DTRsaukETBrFUqk7P5hxeAA6aVLoSpn584q9qCotGEf1",
+      "decimals": 6,
+      "solReserve": 0.134989985,
+      "tokenReserve": 746468.466988,
+      "virtualSol": 0.5,
+      "priceSol": 8.506588196045098e-7
+    },
+    "agentTokenBalance": {
+      "amount": 11704.813119,
+      "amountRaw": "11704813119",
+      "withheldCreatorFee": 238.873738
+    },
+    "ata": "97omctVmqiSVude5sUBEzqyJscj84CUg9UUhqu33dYEc"
+  },
+  "result": {
+    "priceBefore": 8.240769637345922e-7,
+    "priceAfter": 8.506588196045098e-7,
+    "priceMovedUp": true,
+    "tokensBefore": 0,
+    "tokensAfter": 11704.813119,
+    "tokensReceived": 11704.813119
+  },
+  "prepareSell": {
+    "quote": {
+      "tokensIn": 5852.4065595,
+      "solOutApprox": 0.0049396735942036476,
+      "minSolOut": 0.004692689,
+      "priceSol": 8.506588196045098e-7
+    },
+    "transactionBase64": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAMH60bzXLOBc8/Mb3O+YPwdQxheolBNiYrVgdBsfBm3+Ap4m9zKwbQ3VVvhhjSzjRs36Zwpz2dOj0NOCBJ97zhsca6WitAuiqpYdL0p5GSpB9OrRB3Z0VPkyrymxCFHLnQUuRF3mSimpjyHBYwbAUEBRA+iHNoblEPm0AA8jbvBoXjE+mWdtKHaaaPgMPShdqWrw+N37n83e37nkmrDX9ir2vuCWmkS0QdLysT5gi1CPm72ka0R7Wq5kd2kOcdjVEHMBt324e51j94YQl285GzN2rYa/E2DuQ0n/r35KNihi/y+6+rv79dd1yUI9GRwtGTz17kRFUjxR82+LTlyP75VswEEBgAFAgMBBhECIKPUXAEAAADRmkcAAAAAAA==",
+    "note": "Unsigned transaction. Sign with the payer wallet, then send. Agent never holds user keys.",
+    "simulation": {
+      "err": null,
+      "unitsConsumed": 17635,
+      "rmLogs": [
+        "Program log: RM_TRADE side=sell mint=Hvnco4Am9cZ9uH2RyFGn9weq2SSVv65kXxF9BMNr3XYF sol=4841633 tokens=5735358428 price_e6=837736170 sol_reserve=130148352 token_reserve=752203825416"
+      ]
+    }
+  },
+  "prepareCreateToken": {
+    "mint": "DNQdv5CmZg8JVdnBhYx9xGf9aph4YbosCHmdn89LXKCc",
+    "config": {
+      "name": "Agent Test Token",
+      "symbol": "AGT",
+      "feePct": 1,
+      "supply": 1000000,
+      "decimals": 6
+    },
+    "transactionBase64": "AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACwpoKtAUYLHWP5xGp3Ly7sBCdA2WMxMqVGY5j8RTsW+mabbYXNMCUzhutsaa7axSTM9JTEk9BtZScy2MvT8mUKAgAEB+tG81yzgXPPzG9zvmD8HUMYXqJQTYmK1YHQbHwZt/gKt8gqe1T6tt//ULHQfsZX82fs5MsCxcG5bNmVSDVbPUnoQeCUPrVppH4To5rGA7bzFsaVb2+Tq14au9h0zkEfEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAjJclj04kifG7PRApFI4NgwtaE5na/xCEBI572Nvp+FkGp9UXGSxcUSGMyUw9SvF/WNruCJuh/UTj29mKAAAAAAbd9uHudY/eGEJdvORszdq2GvxNg7kNJ/69+SjYoYv8huYxH89aDldLNn8g/2twtz61Y8s5L+DLVOIlTNhNDfMIAwIAATQAAAAAFooZAAAAAABaAQAAAAAAAAbd9uHudY/eGEJdvORszdq2GvxNg7kNJ/69+SjYoYv8BgEBThoAAetG81yzgXPPzG9zvmD8HUMYXqJQTYmK1YHQbHwZt/gKAetG81yzgXPPzG9zvmD8HUMYXqJQTYmK1YHQbHwZt/gKZAAA5AtUAgAAAAYBAUInAOtG81yzgXPPzG9zvmD8HUMYXqJQTYmK1YHQbHwZt/gKt8gqe1T6tt//ULHQfsZX82fs5MsCxcG5bNmVSDVbPUkGAgEFIwAG60bzXLOBc8/Mb3O+YPwdQxheolBNiYrVgdBsfBm3+AoABgQBAAEAJ9LhHqJYuE2NEAAAAEFnZW50IFRlc3QgVG9rZW4DAAAAQUdUAAAAAAYCAQBS3ekxLbXK3MgDCwAAAGRlc2NyaXB0aW9uNgAAAFByZXBhcmVkIGJ5IFJveWFsdHlNaW50IGFnZW50ICh1bnNpZ25lZCwgbm90IGV4ZWN1dGVkKQQGAAIAAQMGAAYDAQIACQcAEKXU6AAAAA==",
+    "note": "Unsigned transaction. Sign with the payer wallet, then send. Agent never holds user keys.",
+    "simulation": {
+      "err": null,
+      "unitsConsumed": 37387,
+      "rmLogs": []
+    }
+  },
+  "finishedAt": "2026-12-18T12:55:48.276Z"
+}

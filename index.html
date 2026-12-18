@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RoyaltyMint — Your Token. Your Community. Your Royalties.</title>
 <meta name="description" content="Launch Solana Token-2022 creator tokens with transfer-fee royalties enforced by the token program. Try free on devnet, launch for real on mainnet. By alifuru.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👑</text></svg>">
 <script type="importmap">
@@ -21,23 +23,23 @@
 <div class="ticker" aria-hidden="true"><div class="ticker-track" id="tickerTrack"></div></div>
 
 <header class="topbar">
-  <a class="logo" href="#"><span class="logo-mark">👑</span> Royalty<span class="logo-accent">Mint</span></a>
+  <a class="logo" href="#"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18l-1.2-8.2-4.6 3.4L12 6l-3.2 7.2-4.6-3.4L3 18zm0 2h18v2H3v-2z"/></svg></span><span>Royalty<span class="logo-accent">Mint</span></span></a>
   <div class="network-toggle" role="group" aria-label="Solana network">
     <button type="button" class="net-btn is-active" data-network="devnet" aria-pressed="true">Devnet</button>
     <button type="button" class="net-btn net-btn-mainnet" data-network="mainnet" aria-pressed="false">Mainnet</button>
   </div>
   <span class="devnet-tag" id="networkTag">DEVNET · LIVE</span>
-  <button class="btn btn-ghost nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav">☰</button>
+  <button class="btn btn-ghost nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="mainNav"></button>
   <nav class="nav" id="mainNav">
-    <a href="#dashboard">Overview Dashboard</a>
-    <a href="#tokens">Explore Token</a>
-    <a href="#create">Create Token</a>
-    <a href="#revenue">Revenue Dashboard</a>
+    <a href="#dashboard">Overview</a>
+    <a href="#tokens">Explore</a>
+    <a href="#create">Create</a>
+    <a href="#revenue">Revenue</a>
     <a href="#explore">Plugins</a>
-    <a href="#agents">AI Agents</a>
+    <a href="#agents">Agents</a>
     <a href="docs.html">Docs</a>
     <a href="whitepaper.html">Whitepaper</a>
-    <a href="blueprint.html">Blueprint (PDF)</a>
+    <a href="blueprint.html">Blueprint</a>
   </nav>
   <div class="wallet-box">
     <span class="wallet-balance" id="walletBalance" hidden></span>
@@ -49,7 +51,7 @@
   <!-- ===== Landing hero ===== -->
   <section class="hero">
     <div class="hero-copy">
-      <div class="hero-badge" id="heroBadge">⚡ Solana Token-2022 · Live on devnet</div>
+      <div class="hero-badge" id="heroBadge"><span class="pulse-dot"></span>Solana Token-2022 · Live on devnet</div>
       <p class="hero-tagline">Create. Earn. Grow.</p>
       <h1>Your Token.<br>Your Community.<br><span class="grad">Your Royalties.</span></h1>
       <p class="hero-sub">Launch Solana tokens with transparent transfer royalties on <strong id="heroNetwork">Solana devnet</strong>. The fee lives <strong>inside the token itself</strong>, enforced by Solana's Token-2022 program on every transfer — manage your whole creator ecosystem from one dashboard.</p>
@@ -65,27 +67,33 @@
       <p class="hint" id="heroHint" style="margin-top:1rem">No real SOL? Try everything free on <strong>Devnet</strong> first — devnet tokens have no real-world value. Need devnet SOL? <a href="https://faucet.solana.com" target="_blank" rel="noopener" class="accent-link">Get it from the faucet ↗</a> Ready for real? Switch to <strong>Mainnet</strong> above.</p>
     </div>
     <div class="hero-visual" aria-hidden="true">
-      <div class="coin-orbit">
-        <div class="coin"><span class="coin-crown">👑</span><span class="coin-bars"><i></i><i></i><i></i></span></div>
-        <div class="orbit-ring"></div>
-        <div class="orbit-dot d1"></div><div class="orbit-dot d2"></div><div class="orbit-dot d3"></div>
+      <div class="terminal-card">
+        <div class="tc-head"><span class="tc-dots"><i></i><i></i><i></i></span><span class="tc-title">ROYALTY TERMINAL</span><span class="tc-live">LIVE</span></div>
+        <div class="tc-coin"><span class="tc-crown"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18l-1.2-8.2-4.6 3.4L12 6l-3.2 7.2-4.6-3.4L3 18zm0 2h18v2H3v-2z"/></svg></span><div><strong>Creator royalties</strong><small>Enforced by Token-2022, on every transfer</small></div></div>
+        <svg class="tc-chart" viewBox="0 0 320 84" preserveAspectRatio="none"><defs><linearGradient id="tcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7965F5" stop-opacity=".45"/><stop offset="1" stop-color="#7965F5" stop-opacity="0"/></linearGradient></defs><path d="M0,70 L36,62 L72,66 L108,48 L144,54 L180,34 L216,40 L252,20 L288,26 L320,8 L320,84 L0,84 Z" fill="url(#tcg)"/><path d="M0,70 L36,62 L72,66 L108,48 L144,54 L180,34 L216,40 L252,20 L288,26 L320,8" fill="none" stroke="#7965F5" stroke-width="2.5"/></svg>
+        <div class="tc-rows">
+          <div><span>Transfer fee</span><b class="pos">Withheld on-chain</b></div>
+          <div><span>Market</span><b>Bonding-curve pool</b></div>
+          <div><span>Claim</span><b>Harvest + withdraw</b></div>
+          <div><span>Custody</span><b>Your wallet signs</b></div>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- ===== Dashboard utama ===== -->
   <section id="dashboard" class="section">
-    <div class="section-head"><h2>👑 Overview Dashboard</h2><span class="live-tag">Your wallet · real RPC data</span></div>
+    <div class="section-head"><h2>Overview Dashboard</h2><span class="live-tag">Your wallet · real RPC data</span></div>
     <div class="dash-shell">
       <aside class="dash-side">
-        <div class="dash-brand">👑 RoyaltyMint</div>
-        <button class="dash-nav is-active" data-dash="overview">▦ Overview</button>
-        <button class="dash-nav" data-dash="mytokens">🪙 Portfolio</button>
-        <a class="dash-nav" href="#create">＋ Create Token</a>
-        <button class="dash-nav" data-dash="royalties">💸 Revenue</button>
-        <button class="dash-nav" data-dash="analytics">📊 Analytics</button>
-        <button class="dash-nav" data-dash="transactions">⇄ Transactions</button>
-        <button class="dash-nav" data-dash="settings">⚙ Settings</button>
+        <div class="dash-brand"><span class="logo-mark sm"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18l-1.2-8.2-4.6 3.4L12 6l-3.2 7.2-4.6-3.4L3 18zm0 2h18v2H3v-2z"/></svg></span>RoyaltyMint</div>
+        <button class="dash-nav is-active" data-dash="overview"><span class="dash-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>Overview</button>
+        <button class="dash-nav" data-dash="mytokens"><span class="dash-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg></span>Portfolio</button>
+        <a class="dash-nav dash-create" href="#create"><span class="dash-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></span>Create Token</a>
+        <button class="dash-nav" data-dash="royalties"><span class="dash-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l6-6 4 4 6-7"/><path d="M15 8h5v5"/></svg></span>Revenue</button>
+        <button class="dash-nav" data-dash="analytics"><span class="dash-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg></span>Analytics</button>
+        <button class="dash-nav" data-dash="transactions"><span class="dash-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/></svg></span>Transactions</button>
+        <button class="dash-nav" data-dash="settings"><span class="dash-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.5 4.5l2 2M17.5 17.5l2 2M19.5 4.5l-2 2M6.5 17.5l-2 2"/></svg></span>Settings</button>
         <div class="dash-side-foot">
           <strong>Creator Royalty Platform</strong>
           <span>Create. Earn. Grow.</span>
@@ -93,13 +101,13 @@
       </aside>
       <div class="dash-main">
         <div class="dash-panel" id="dash-overview">
-          <h3 id="dashWelcome">Welcome, Creator 👋</h3>
+          <h3 id="dashWelcome">Welcome, Creator</h3>
           <p class="hint" id="dashSub">Connect your wallet to load your real on-chain numbers. Nothing here is invented — empty means empty.</p>
           <div class="stat-grid">
-            <div class="stat-card"><span>🪙 My tokens</span><strong id="dMyTokens">—</strong><small id="dMyTokensSub">created from this browser</small></div>
-            <div class="stat-card"><span>👑 Claimable royalties</span><strong id="dClaimable">—</strong><small>withheld fees, on-chain</small></div>
+            <div class="stat-card"><span>My tokens</span><strong id="dMyTokens">—</strong><small id="dMyTokensSub">created from this browser</small></div>
+            <div class="stat-card"><span>Claimable royalties</span><strong id="dClaimable">—</strong><small>withheld fees, on-chain</small></div>
             <div class="stat-card"><span>⇄ Pool volume</span><strong id="dVolume">—</strong><small>real trades, SOL</small></div>
-            <div class="stat-card"><span>👥 Top holders</span><strong id="dHolders">—</strong><small>across listed tokens</small></div>
+            <div class="stat-card"><span>Top holders</span><strong id="dHolders">—</strong><small>across listed tokens</small></div>
           </div>
           <div class="market-row" id="dashMarketCards"><p class="hint">Loading global market cards from on-chain pools…</p></div>
           <div class="dash-cols">
@@ -117,13 +125,13 @@
             </div>
           </div>
           <div class="card" style="margin-top:1rem">
-            <div class="chart-head"><strong>🌍 Global token prices</strong><span>bonding-curve pools · real RPC</span></div>
+            <div class="chart-head"><strong>Global token prices</strong><span>bonding-curve pools · real RPC</span></div>
             <div id="dashPricePanel" class="price-panel"><p class="hint">Loading prices from on-chain pools…</p></div>
           </div>
         </div>
         <div class="dash-panel" id="dash-mytokens" hidden>
           <h3>Portfolio</h3>
-          <p class="hint" style="margin-bottom:1rem">Your tokens on the selected network: 🌍 global ones are read from their on-chain pools (visible from any browser), 📍 local ones live in this browser until you open a pool.</p>
+          <p class="hint" style="margin-bottom:1rem">Your tokens on the selected network: global ones are read from their on-chain pools (visible from any browser), local ones live in this browser until you open a pool.</p>
           <div class="grid" id="myTokenGrid"></div>
           <p class="empty" id="myTokensEmpty" hidden>No tokens yet on this network. <a href="#create" class="accent-link">Create your first token →</a></p>
         </div>
@@ -163,10 +171,20 @@
   <!-- ===== Token Explorer ===== -->
   <section id="tokens" class="section">
     <div class="section-head">
-      <span class="section-eyebrow">Explore Token</span><h2 id="tokensTitle">🔎 Token Explorer — devnet</h2>
-      <span class="live-tag" id="tokensLiveTag">🌍 Global listing · read from on-chain pools</span>
+      <span class="section-eyebrow">Explore Token</span><h2 id="tokensTitle">Token Explorer — devnet</h2>
+      <span class="live-tag" id="tokensLiveTag">Global listing · read from on-chain pools</span>
     </div>
-    <p class="hint" id="tokensHint" style="margin-bottom:1rem">🌍 <strong>Global listing, no backend:</strong> every token with a RoyaltyMint pool is read live from the market program on-chain — visible to every visitor, any browser. 📍 LOCAL tokens have no pool yet: <strong>creating a pool = publishing globally</strong>.</p>
+    <p class="hint" id="tokensHint" style="margin-bottom:1rem"><strong>Global listing, no backend:</strong> every token with a RoyaltyMint pool is read live from the market program on-chain — visible to every visitor, any browser. LOCAL tokens have no pool yet: <strong>creating a pool = publishing globally</strong>.</p>
+    <div class="explorer-shell">
+    <aside class="chain-side" aria-label="Chains">
+      <span class="chain-label">CHAIN</span>
+      <button class="chain-item is-active" type="button"><span class="chain-dot sol"></span>Solana</button>
+      <button class="chain-item" type="button" disabled><span class="chain-dot"></span>Ethereum<small>soon</small></button>
+      <button class="chain-item" type="button" disabled><span class="chain-dot"></span>Base<small>soon</small></button>
+      <button class="chain-item" type="button" disabled><span class="chain-dot"></span>BSC<small>soon</small></button>
+      <div class="chain-note">Global pools are read live from the RoyaltyMint market program on Solana.</div>
+    </aside>
+    <div class="explorer-main">
     <div class="search-row">
       <input type="search" id="searchInput" placeholder="Search token, symbol, or mint address…" aria-label="Search tokens">
       <select id="sortSelect" aria-label="Sort tokens">
@@ -177,13 +195,13 @@
       </select>
     </div>
     <div class="explorer-tabs" role="tablist" aria-label="Explorer categories">
-      <button class="exp-tab is-active" data-sort="trending">🔥 Trending</button>
+      <button class="exp-tab is-active" data-sort="trending">Trending</button>
       <button class="exp-tab" data-sort="newest">🆕 Newest</button>
-      <button class="exp-tab" data-sort="volume">📈 Highest Volume</button>
-      <button class="exp-tab" data-sort="royalty">👑 Top Royalty</button>
+      <button class="exp-tab" data-sort="volume">Highest Volume</button>
+      <button class="exp-tab" data-sort="royalty">Top Royalty</button>
     </div>
     <div class="trend-wrap card">
-      <div class="chart-head"><strong id="trendTitle">🔥 Trending</strong><span>global pools · % from real trade price history</span></div>
+      <div class="chart-head"><strong id="trendTitle">Trending</strong><span>global pools · % from real trade price history</span></div>
       <div class="trend-scroll"><table class="trend-table">
         <thead><tr><th>Project</th><th>Price</th><th>Market Cap</th><th>Volume</th><th>Liquidity</th><th>1H</th><th>6H</th><th>24H</th><th>TXN</th><th>Age</th></tr></thead>
         <tbody id="trendBody"><tr><td colspan="10" class="hint"><span class="spinner" aria-hidden="true"></span> Loading global pools from chain…</td></tr></tbody>
@@ -191,13 +209,14 @@
       <p class="hint">Price, volume, and liquidity (pool SOL reserve) are read from the real on-chain pool; market cap in SOL from pool price × on-chain supply. “—” means no pool or not enough real trade history yet — never invented.</p>
     </div>
     <div class="grid" id="tokenGrid"></div>
-    <p class="empty" id="emptyState" hidden>No tokens match your search. Create the first one below 👇</p>
-    <p class="empty" id="noTokensState" hidden>No tokens on this network yet. Create the first one below and open its pool to go public 🌍</p>
+    <p class="empty" id="emptyState" hidden>No tokens match your search. Create the first one below </p>
+    <p class="empty" id="noTokensState" hidden>No tokens on this network yet. Create the first one below and open its pool to go public</p>
+    </div></div>
   </section>
 
   <!-- ===== Create Token Wizard ===== -->
   <section id="create" class="section">
-    <div class="section-head"><h2>🛠️ Create Token Wizard</h2><span class="live-tag" id="createTag">Real devnet transaction</span></div>
+    <div class="section-head"><h2>Create Token Wizard</h2><span class="live-tag" id="createTag">Real devnet transaction</span></div>
     <div class="create-wrap">
       <form class="card form" id="createForm" novalidate>
         <ol class="wizard-steps" id="wizardSteps">
@@ -229,7 +248,7 @@
           <label>Tags (comma separated, stored on-chain)
             <input type="text" id="fTags" maxlength="80" placeholder="e.g. community, creator, solana">
           </label>
-          <div class="fee-sim"><h4>🔗 Add Social Links</h4>
+          <div class="fee-sim"><h4>Add Social Links</h4>
             <p class="hint" style="margin-bottom:.7rem">Stored in on-chain token metadata — visible to every wallet and explorer.</p>
             <label>Website<input type="url" id="fWebsite" maxlength="500" placeholder="https://…"></label>
             <label>X / Twitter<input type="url" id="fTwitter" maxlength="500" placeholder="https://x.com/yourhandle"></label>
@@ -248,7 +267,7 @@
             <input type="number" id="fDecimals" min="0" max="9" value="6">
             <span class="hint">Most creator tokens use 6. Whole number 0–9. This is permanent on-chain.</span><span class="field-error" id="decimalsError" hidden></span>
           </label>
-          <div class="fee-sim"><h4>🔐 Authorities</h4>
+          <div class="fee-sim"><h4>Authorities</h4>
             <p class="hint" style="margin-bottom:.7rem">Revoking is permanent and happens in the same creation transaction — no extra platform fee.</p>
             <label class="auth-toggle"><span><strong>Revoke Mint Authority</strong><small>No one can mint new tokens after creation. Supply becomes fixed forever.</small></span><input type="checkbox" id="revokeMint"></label>
             <label class="auth-toggle"><span><strong>Revoke Freeze Authority</strong><small>Already none: RoyaltyMint creates mints with no freeze authority, so no one can freeze holders.</small></span><input type="checkbox" checked disabled></label>
@@ -282,7 +301,7 @@
         <fieldset class="wizard-pane" data-pane="5" hidden>
           <legend>5 · Deploy Token</legend>
           <div class="mainnet-warning" id="mainnetWarning" hidden>
-            <strong>⚠️ Mainnet = real SOL, permanent token.</strong>
+            <strong>Mainnet = real SOL, permanent token.</strong>
             <p>Creating this token spends real SOL from your wallet (about <strong>0.02–0.05 SOL</strong> for rent + fees). The mint, fee and supply are <strong>permanent</strong> — they cannot be deleted or undone. Make sure your wallet (Phantom/Solflare) is also set to <strong>Mainnet</strong>. No real SOL yet? Switch back to Devnet above and try free first.</p>
             <label class="mainnet-confirm"><input type="checkbox" id="mainnetConfirm"> I understand this spends real SOL on mainnet and the token is permanent.</label>
           </div>
@@ -332,7 +351,7 @@
 
   <!-- ===== Creator Revenue Dashboard ===== -->
   <section id="revenue" class="section">
-    <div class="section-head"><h2>💰 Creator Revenue Dashboard</h2><span class="live-tag">Withheld fees · claim on-chain</span></div>
+    <div class="section-head"><h2>Creator Revenue Dashboard</h2><span class="live-tag">Withheld fees · claim on-chain</span></div>
     <div class="earn-tabs" aria-hidden="true"><span>Overview</span><span>Creations</span><span>Royalties</span><span>Analytics</span><span class="is-active">$ Earnings</span><span>Settings</span></div>
     <div class="earn-hero card">
       <div><span class="earn-label">AVAILABLE BALANCE · CLAIMABLE ROYALTIES</span>
@@ -363,29 +382,29 @@
 
   <!-- ===== Plugins / Explore ===== -->
   <section id="explore" class="section">
-    <div class="section-head"><h2>🧩 Explore &amp; Plugins</h2><span class="live-tag">Real RPC data · runs in your browser</span></div>
+    <div class="section-head"><h2>Explore &amp; Plugins</h2><span class="live-tag">Real RPC data · runs in your browser</span></div>
     <p class="hint" style="margin-bottom:1rem">Built-in plugins below read live Solana RPC / your connected wallet. No backend, no invented data. Community plugins are links <em>you</em> add — stored only in this browser, never executed by RoyaltyMint.</p>
     <div class="plugin-grid">
-      <article class="card plugin-card"><h3>💸 Fee calculator</h3><p>Reads the creator fee from the mint on-chain and calculates any transfer.</p>
+      <article class="card plugin-card"><h3>Fee calculator</h3><p>Reads the creator fee from the mint on-chain and calculates any transfer.</p>
         <input id="plugFeeMint" placeholder="Mint address" value="BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59">
         <div class="trade-row" style="margin-top:.6rem"><input id="plugFeeAmount" type="number" value="100" min="0"><button class="btn" id="plugFeeBtn">Calculate</button></div>
         <div class="plugin-out" id="plugFeeOut"></div></article>
-      <article class="card plugin-card"><h3>👛 Portfolio viewer</h3><p>Your Token-2022 balances from the connected wallet, read from RPC.</p>
+      <article class="card plugin-card"><h3>Portfolio viewer</h3><p>Your Token-2022 balances from the connected wallet, read from RPC.</p>
         <button class="btn btn-primary" id="plugPortfolioBtn">Load my portfolio</button>
         <div class="plugin-out" id="plugPortfolioOut"></div></article>
-      <article class="card plugin-card"><h3>🔎 Token explorer</h3><p>Look up any mint: supply, decimals, creator fee, pool price.</p>
+      <article class="card plugin-card"><h3>Token explorer</h3><p>Look up any mint: supply, decimals, creator fee, pool price.</p>
         <input id="plugExploreMint" placeholder="Mint address">
         <button class="btn" id="plugExploreBtn" style="margin-top:.6rem">Explore</button>
         <div class="plugin-out" id="plugExploreOut"></div></article>
-      <article class="card plugin-card"><h3>📜 Trade history</h3><p>Real bonding-curve trades for a mint, parsed from on-chain program logs.</p>
+      <article class="card plugin-card"><h3>Trade history</h3><p>Real bonding-curve trades for a mint, parsed from on-chain program logs.</p>
         <input id="plugTradesMint" placeholder="Mint address" value="BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59">
         <button class="btn" id="plugTradesBtn" style="margin-top:.6rem">Load trades</button>
         <div class="plugin-out" id="plugTradesOut"></div></article>
-      <article class="card plugin-card"><h3>🐋 Top holders</h3><p>Largest token accounts for a mint, straight from RPC.</p>
+      <article class="card plugin-card"><h3>Top holders</h3><p>Largest token accounts for a mint, straight from RPC.</p>
         <input id="plugHoldersMint" placeholder="Mint address" value="BrDDHqB4DhFS9XT88ZxwQQz9XW4c5FG9RDmauPbYoA59">
         <button class="btn" id="plugHoldersBtn" style="margin-top:.6rem">Load holders</button>
         <div class="plugin-out" id="plugHoldersOut"></div></article>
-      <article class="card plugin-card"><h3>🌐 Community plugins</h3><p>Add your own plugin link. Manifest format:</p>
+      <article class="card plugin-card"><h3>Community plugins</h3><p>Add your own plugin link. Manifest format:</p>
         <pre class="code">{
   "name": "My Plugin",
   "description": "What it does",
@@ -401,7 +420,7 @@
 
   <!-- ===== AI Agent Connector ===== -->
   <section id="agents" class="section">
-    <div class="section-head"><h2>🤖 AI Agent Connector</h2><span class="live-tag">MCP-ready manifest · unsigned transactions</span></div>
+    <div class="section-head"><h2>AI Agent Connector</h2><span class="live-tag">MCP-ready manifest · unsigned transactions</span></div>
     <div class="card">
       <p style="color:var(--muted)">Let your AI agent explore and prepare actions on RoyaltyMint. <strong style="color:var(--text)">Safety model, honestly:</strong> there is no RoyaltyMint backend server and the agent <strong style="color:var(--text)">never holds your private key</strong>. Read tools hit Solana RPC directly. Write tools only <em>prepare unsigned transactions</em> (base64) — final execution always requires <strong style="color:var(--text)">your wallet signature</strong>.</p>
       <div class="proof-links" style="margin:1rem 0">
@@ -439,7 +458,7 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
 
   <!-- ===== How it works ===== -->
   <section id="how" class="section">
-    <div class="section-head"><h2>💸 How creator royalties work</h2></div>
+    <div class="section-head"><h2>How creator royalties work</h2></div>
     <div class="steps">
       <article class="card step"><div class="step-num">1</div><h3>Fee lives in the token</h3><p>Your mint is created with the Token-2022 <em>TransferFee</em> extension. The rule is enforced by Solana's official token program — not by a marketplace.</p></article>
       <article class="card step"><div class="step-num">2</div><h3>Every transfer pays you</h3><p>DEX trade, wallet-to-wallet, any app that moves the token through Token-2022: the fee is withheld automatically. Traders cannot opt out the way they can with marketplace royalties.</p></article>
@@ -461,19 +480,19 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
 
   <!-- ===== Keunggulan Utama ===== -->
   <section id="advantages" class="section">
-    <div class="section-head"><h2>✨ Why RoyaltyMint</h2></div>
+    <div class="section-head"><h2>Why RoyaltyMint</h2></div>
     <div class="adv-grid">
-      <article class="card adv"><span>🛡️</span><h3>Program-enforced royalties</h3><p>Token-2022 TransferFee, withheld on-chain — not a marketplace promise.</p></article>
-      <article class="card adv"><span>⚡</span><h3>Easy to use</h3><p>5-step wizard, live preview, fee simulator, free devnet trial before real SOL.</p></article>
-      <article class="card adv"><span>📊</span><h3>Full transparency</h3><p>Real RPC numbers only. Empty states stay empty — no invented users or volume.</p></article>
-      <article class="card adv"><span>🚀</span><h3>Solana ecosystem</h3><p>Phantom/Solflare wallets, bonding-curve market, plugins and an AI agent connector.</p></article>
-      <article class="card adv"><span>👑</span><h3>Sustainable creator income</h3><p>Claim withheld fees anytime with your own wallet signature.</p></article>
+      <article class="card adv"><span></span><h3>Program-enforced royalties</h3><p>Token-2022 TransferFee, withheld on-chain — not a marketplace promise.</p></article>
+      <article class="card adv"><span></span><h3>Easy to use</h3><p>5-step wizard, live preview, fee simulator, free devnet trial before real SOL.</p></article>
+      <article class="card adv"><span></span><h3>Full transparency</h3><p>Real RPC numbers only. Empty states stay empty — no invented users or volume.</p></article>
+      <article class="card adv"><span></span><h3>Solana ecosystem</h3><p>Phantom/Solflare wallets, bonding-curve market, plugins and an AI agent connector.</p></article>
+      <article class="card adv"><span></span><h3>Sustainable creator income</h3><p>Claim withheld fees anytime with your own wallet signature.</p></article>
     </div>
   </section>
 
   <!-- ===== Roadmap 90 hari ===== -->
   <section id="roadmap90" class="section">
-    <div class="section-head"><h2>🗺️ 90-Day Development Roadmap</h2><span class="live-tag">5 phases · honest status</span></div>
+    <div class="section-head"><h2>90-Day Development Roadmap</h2><span class="live-tag">5 phases · honest status</span></div>
     <div class="road90">
       <article class="card phase is-done"><div class="phase-head"><i>1</i><div><h3>Product Foundation</h3><span>Days 1–15</span></div><b>IN PROGRESS</b></div>
         <ul><li>Design system: dark premium purple/blue</li><li>Landing page + navigation redesign</li><li>Responsive creator dashboard</li><li>Wallet onboarding (Phantom/Solflare)</li></ul></article>
@@ -491,7 +510,7 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
 
   <!-- ===== Roadmap proyek (9 langkah) ===== -->
   <section id="roadmap" class="section">
-    <div class="section-head"><h2>🧭 Project Roadmap</h2><span class="live-tag">Honest status: done / in progress / planned</span></div>
+    <div class="section-head"><h2>Project Roadmap</h2><span class="live-tag">Honest status: done / in progress / planned</span></div>
     <div class="card compare"><table>
       <thead><tr><th>#</th><th>Milestone</th><th>Status</th></tr></thead>
       <tbody><tr><td>1</td><td>Token-2022 mint + program-enforced fee, devnet/mainnet toggle</td><td><strong>DONE</strong></td></tr><tr><td>2</td><td>Bonding-curve market + real price &amp; candlesticks (devnet)</td><td><strong>DONE</strong></td></tr><tr><td>3</td><td>Explore plugins + AI Agent Connector (no private keys)</td><td><strong>DONE</strong></td></tr><tr><td>4</td><td>Documentation, Whitepaper &amp; Comparison Tool</td><td><strong>DONE</strong></td></tr><tr><td>5</td><td>Community: Discord + Telegram (links coming from the founder)</td><td><strong>PLANNED</strong></td></tr><tr><td>6</td><td>Indexer database + IPFS image upload (global listing already live via on-chain pools)</td><td><strong>PLANNED</strong></td></tr><tr><td>7</td><td>Independent security audit of the market program</td><td><strong>PLANNED</strong></td></tr><tr><td>8</td><td>Colosseum Eternal sprint — start by 20 Mar 2027, weekly progress videos</td><td><strong>PLANNED</strong></td></tr><tr><td>9</td><td>Mainnet market — AMM program deployment funded by proven traction / award, after Colosseum, not before</td><td><strong>PLANNED</strong></td></tr></tbody>
@@ -499,7 +518,7 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
   </section>
 
   <section id="proof" class="section">
-    <div class="section-head"><h2>🧪 Live devnet proof</h2></div>
+    <div class="section-head"><h2>Live devnet proof</h2></div>
     <div class="card proof">
       <p>Our genesis example is live on Solana devnet: a Token-2022 mint with a 1% transfer fee (cap 1 token). We minted 1,000, transferred 100 → receiver got 99, then harvested the 1-token fee back. The bonding-curve market program is live on devnet at <code style="word-break:break-all">EFvMwgUTVZ9bFQQGfWuM21QBYsNnT56jjKhtYBmkyBa9</code> — buy/sell proof is in the token detail chart.</p>
       <div class="mint-box">
@@ -523,11 +542,17 @@ const tx = await window.RoyaltyMintAgent.prepare_buy({
 <div class="modal-backdrop" id="modalBackdrop" hidden>
   <div class="modal token-detail" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-label="Token Detail">
     <span class="modal-eyebrow">Token Detail</span>
-    <button class="modal-close" id="modalClose" aria-label="Close">✕</button>
+    <button class="modal-close" id="modalClose" aria-label="Close"></button>
     <div id="modalContent"></div>
   </div>
 </div>
 
+<nav class="bottom-nav" aria-label="Mobile">
+  <a href="#dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Overview</a>
+  <a href="#tokens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17l6-6 4 4 6-7"/><path d="M15 8h5v5"/></svg>Explore</a>
+  <a href="#create" class="bottom-create"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Create</a>
+  <a href="#revenue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/></svg>Revenue</a>
+</nav>
 <div class="rpc-status" id="rpcStatus" hidden><span class="spinner" aria-hidden="true"></span><span id="rpcStatusText">Loading on-chain data…</span></div>
 <div class="toast" id="toast" hidden></div>
 
